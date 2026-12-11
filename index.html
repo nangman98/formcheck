@@ -180,7 +180,7 @@
     <div class="card"><ul class="list" id="fix"></ul></div>
 
     <h2>반복별 속도</h2>
-    <div class="card"><canvas class="chart" id="velChart"></canvas><p class="note" id="fatigue"></p></div>
+    <div class="card"><canvas class="chart" id="velChart" style="height:210px"></canvas><p class="note" id="fatigue"></p></div>
 
     <h2 id="sigTitle">관절 각도 변화</h2>
     <div class="card"><canvas class="chart" id="sigChart"></canvas></div>
@@ -533,7 +533,7 @@ function drawVelChart(A) {
   if (!reps.length) return;
   const vals = reps.map((r) => (Number.isFinite(r.mcv) ? r.mcv : 0));
   const maxV = Math.max(...vals) * 1.2 || 1;
-  const pad = { l: 8, r: 8, t: 18, b: 22 };
+  const pad = { l: 8, r: reps.length >= 3 ? 38 : 8, t: 18, b: 38 };
   const bw = (w - pad.l - pad.r) / reps.length;
   const ref = Math.max(...vals.slice(0, 2));
   vals.forEach((val, i) => {
@@ -544,8 +544,21 @@ function drawVelChart(A) {
     ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, bw * 0.64, bh, 4) : ctx.rect(x, y, bw * 0.64, bh); ctx.fill();
     ctx.fillStyle = '#e9edf2'; ctx.font = '600 11px -apple-system, sans-serif'; ctx.textAlign = 'center';
     ctx.fillText(val.toFixed(2), x + bw * 0.32, y - 5);
-    ctx.fillStyle = '#8b95a3'; ctx.fillText(`${i + 1}회`, x + bw * 0.32, h - 6);
+    ctx.fillStyle = '#8b95a3'; ctx.fillText(`${i + 1}회`, x + bw * 0.32, h - 22);
+    const sc = reps[i].score;
+    ctx.fillStyle = sc >= 85 ? '#4ade80' : sc >= 70 ? '#fbbf24' : '#f87171';
+    ctx.fillText(reps[i].flags.length ? `${sc}점 ⚠` : `${sc}점`, x + bw * 0.32, h - 6);
   });
+  if (reps.length >= 3 && ref > 0) {
+    ctx.save(); ctx.setLineDash([6, 4]); ctx.lineWidth = 1.5; ctx.strokeStyle = '#8b95a3';
+    ctx.font = '600 10px -apple-system, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    [[0.8, '−20%'], [0.7, '−30%']].forEach(([k, name]) => {
+      const y = h - pad.b - ((ref * k) / maxV) * (h - pad.t - pad.b);
+      ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(w - pad.r, y); ctx.stroke();
+      ctx.fillStyle = '#8b95a3'; ctx.fillText(name, w - pad.r + 4, y);
+    });
+    ctx.restore();
+  }
 }
 
 function drawSigChart(A) {

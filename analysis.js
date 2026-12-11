@@ -177,7 +177,7 @@ function repMetrics(F, r, cfg, view, pxm, i) {
   const flags = [];
   const side = view === 'side';
   if (cfg.key === 'squat') {
-    if (thighMin > 8) flags.push({ code: 'depth', ded: thighMin > 20 ? 25 : 15, msg: `깊이 부족 (허벅지가 수평보다 ${round(thighMin)}° 위)` });
+    if (side && thighMin > 8) flags.push({ code: 'depth', ded: thighMin > 20 ? 25 : 15, msg: `깊이 부족 (허벅지가 수평보다 ${round(thighMin)}° 위)` });
     if (side && maxLean > 55) flags.push({ code: 'lean', ded: 10, msg: `상체가 많이 숙여짐 (최대 ${round(maxLean)}°)` });
     if (side && driftCm > 8) flags.push({ code: 'drift', ded: 10, msg: `바가 발 중앙에서 ${round(driftCm)}cm 벗어남` });
     if (!side && valgus < 0.85) flags.push({ code: 'valgus', ded: 15, msg: `무릎이 안쪽으로 모임 (무릎/발목 간격 ${round(valgus, 2)})` });
@@ -246,7 +246,7 @@ function summarize(reps, cfg, view) {
   const side = view === 'side';
   const avgDrift = mean(reps.map((r) => r.driftCm));
   if (cfg.key === 'squat') {
-    if (!agg.depth) sum.strengths.push('모든 반복에서 평행 이하 깊이 확보');
+    if (side && !agg.depth) sum.strengths.push('모든 반복에서 평행 이하 깊이 확보');
     if (side && !agg.drift) sum.strengths.push(`바 경로가 발 중앙 위에서 안정적 (평균 이탈 ${round(avgDrift)}cm)`);
     if (side && !agg.lean) sum.strengths.push('상체 각도 안정적');
     if (!side && !agg.valgus) sum.strengths.push('무릎이 안쪽으로 모이지 않음');
