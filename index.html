@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d0f12">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="폼체크">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<title>폼체크 · AI 운동 자세 분석</title>
+<style>
+  :root {
+    --bg: #0d0f12; --panel: #161a20; --panel2: #1e232b; --line: #2a303a;
+    --text: #e9edf2; --muted: #8b95a3; --accent: #c6ff3d; --accent-ink: #0d0f12;
+    --good: #4ade80; --warn: #fbbf24; --bad: #f87171;
+    --safe-t: env(safe-area-inset-top); --safe-b: env(safe-area-inset-bottom);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", sans-serif; }
+  body { min-height: 100dvh; }
+  .screen { display: none; min-height: 100dvh; padding: calc(var(--safe-t) + 16px) 16px calc(var(--safe-b) + 24px); }
+  .screen.on { display: block; }
+  h1 { font-size: 28px; margin: 8px 0 2px; letter-spacing: -0.5px; }
+  h1 span { color: var(--accent); }
+  h2 { font-size: 17px; margin: 24px 0 10px; }
+  .sub { color: var(--muted); font-size: 14px; margin: 0 0 20px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 14px; margin-bottom: 12px; }
+  .label { font-size: 13px; color: var(--muted); margin-bottom: 8px; }
+  .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .seg button { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 10px;
+    padding: 11px 4px; font-size: 15px; font-weight: 600; }
+  .seg button.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .row + .row { margin-top: 12px; }
+  input[type=number] { width: 96px; background: var(--panel2); color: var(--text); border: 1px solid var(--line);
+    border-radius: 10px; padding: 9px 10px; font-size: 16px; text-align: right; }
+  select { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 9px 10px; font-size: 15px; }
+  .switch { position: relative; width: 50px; height: 30px; }
+  .switch input { display: none; }
+  .switch span { position: absolute; inset: 0; background: var(--panel2); border: 1px solid var(--line); border-radius: 30px; transition: .2s; }
+  .switch span::after { content: ""; position: absolute; left: 3px; top: 3px; width: 22px; height: 22px; border-radius: 50%; background: var(--muted); transition: .2s; }
+  .switch input:checked + span { background: var(--accent); border-color: var(--accent); }
+  .switch input:checked + span::after { transform: translateX(20px); background: var(--accent-ink); }
+  .btn { display: block; width: 100%; border: 0; border-radius: 14px; padding: 16px; font-size: 17px; font-weight: 700; margin-top: 10px; }
+  .btn.primary { background: var(--accent); color: var(--accent-ink); }
+  .btn.ghost { background: var(--panel2); color: var(--text); border: 1px solid var(--line); }
+  .btn small { display: block; font-weight: 500; font-size: 12px; opacity: .75; margin-top: 3px; }
+  .tips { font-size: 13px; color: var(--muted); line-height: 1.6; margin: 0; padding-left: 18px; }
+  .stage { position: relative; width: 100%; border-radius: 14px; overflow: hidden; background: #000; }
+  .stage video { display: block; width: 100%; height: auto; }
+  .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  #live { padding: 0; background: #000; }
+  #live .stage { border-radius: 0; height: 100dvh; display: flex; align-items: center; }
+  #live .stage video, #live .stage canvas { width: 100%; height: 100%; object-fit: contain; }
+  #live canvas { object-fit: contain; }
+  .hud { position: absolute; left: 0; right: 0; top: 0; padding: calc(var(--safe-t) + 12px) 16px 12px;
+    display: flex; justify-content: space-between; align-items: flex-start; background: linear-gradient(#000a, #0000); }
+  .hud .count { font-size: 64px; font-weight: 800; line-height: 1; color: var(--accent); font-variant-numeric: tabular-nums; }
+  .hud .count small { display: block; font-size: 13px; color: #fff; font-weight: 600; margin-top: 4px; }
+  .hud .stats { text-align: right; font-size: 14px; line-height: 1.6; font-variant-numeric: tabular-nums; }
+  .hud .stats b { font-size: 20px; }
+  .livebar { position: absolute; left: 0; right: 0; bottom: 0; padding: 12px 16px calc(var(--safe-b) + 16px);
+    display: grid; grid-template-columns: 1fr 2fr; gap: 10px; background: linear-gradient(#0000, #000c); }
+  .livebar .btn { margin: 0; }
+  .toast { position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); background: #000b; padding: 10px 16px; border-radius: 12px; font-size: 15px; text-align: center; }
+  .progress { height: 8px; background: var(--panel2); border-radius: 8px; overflow: hidden; margin: 14px 0 6px; }
+  .progress div { height: 100%; width: 0; background: var(--accent); transition: width .1s; }
+  .center { text-align: center; color: var(--muted); font-size: 14px; }
+  .kpis { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 14px; }
+  .kpi { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 12px; }
+  .kpi .k { font-size: 12px; color: var(--muted); }
+  .kpi .v { font-size: 26px; font-weight: 800; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .kpi .v small { font-size: 13px; font-weight: 600; color: var(--muted); margin-left: 2px; }
+  .list { margin: 0; padding: 0; list-style: none; }
+  .list li { padding: 10px 0; border-top: 1px solid var(--line); font-size: 14px; line-height: 1.5; }
+  .list li:first-child { border-top: 0; padding-top: 0; }
+  .list li b { display: block; font-size: 15px; }
+  .list li .cue { color: var(--muted); }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
+  .reps { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+  .reps th { text-align: left; color: var(--muted); font-weight: 500; padding: 6px 4px; border-bottom: 1px solid var(--line); }
+  .reps td { padding: 9px 4px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .reps td.flags { color: var(--warn); font-size: 12px; }
+  .score { font-weight: 800; }
+  .chart { width: 100%; height: 180px; display: block; }
+  .note { font-size: 12px; color: var(--muted); line-height: 1.6; margin-top: 8px; }
+  .err { color: var(--bad); }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<!-- 홈 -->
+<section id="home" class="screen on">
+  <h1>폼<span>체크</span></h1>
+  <p class="sub">카메라만으로 자세·반복 횟수·속도를 분석해요. 영상은 기기 밖으로 나가지 않아요.</p>
+
+  <div class="card">
+    <div class="label">운동</div>
+    <div class="seg" id="exSeg">
+      <button data-ex="squat">스쿼트</button>
+      <button data-ex="deadlift">데드리프트</button>
+      <button data-ex="bench">벤치프레스</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="row"><span>키 (속도 계산용)</span><span><input id="height" type="number" inputmode="numeric" min="120" max="220"> cm</span></div>
+    <div class="row"><span>분석 모델</span>
+      <select id="model"><option value="full">정확하게</option><option value="lite">빠르게</option><option value="heavy">최고 정확도 (느림)</option></select>
+    </div>
+    <div class="row"><span>음성으로 횟수 세기</span><label class="switch"><input id="voice" type="checkbox"><span></span></label></div>
+  </div>
+
+  <button class="btn primary" id="btnLive">실시간 카메라<small>폰을 세워두고 바로 운동</small></button>
+  <label class="btn ghost" style="text-align:center">영상 불러와서 분석<small>찍어둔 세트 영상 분석</small>
+    <input id="file" type="file" accept="video/*" class="hidden">
+  </label>
+
+  <h2>촬영 팁</h2>
+  <ul class="tips">
+    <li>폰을 고정하고 <b>옆에서</b> 찍으면 가장 정확해요 (스쿼트는 정면이면 무릎 모임 체크).</li>
+    <li>머리부터 발끝까지 전부 화면에 들어오게 해 주세요.</li>
+    <li>엉덩이 높이 정도에서 수평으로 찍는 게 좋아요.</li>
+    <li>속도는 키로 환산한 추정치예요. 같은 조건에서 세트끼리 비교할 때 가장 유용해요.</li>
+  </ul>
+  <p class="note" id="installHint"></p>
+</section>
+
+<!-- 실시간 -->
+<section id="live" class="screen">
+  <div class="stage">
+    <video id="lv" playsinline muted autoplay></video>
+    <canvas id="lc"></canvas>
+    <div class="hud">
+      <div class="count"><span id="lCount">0</span><small id="lExName">스쿼트</small></div>
+      <div class="stats">
+        <div><span id="lSigName">무릎 각도</span> <b id="lAng">–</b></div>
+        <div>마지막 반복 <b id="lVel">–</b></div>
+      </div>
+    </div>
+    <div class="toast" id="lToast">모델 불러오는 중…</div>
+    <div class="livebar">
+      <button class="btn ghost" id="btnFlip">카메라 전환</button>
+      <button class="btn primary" id="btnStop">종료하고 리포트</button>
+    </div>
+  </div>
+</section>
+
+<!-- 분석 중 -->
+<section id="busy" class="screen">
+  <h2 style="margin-top:8px">영상 분석 중</h2>
+  <div class="stage"><video id="av" playsinline muted></video><canvas id="ac"></canvas></div>
+  <div class="progress"><div id="prog"></div></div>
+  <p class="center" id="busyMsg">모델 불러오는 중…</p>
+  <button class="btn ghost" id="btnCancel">취소</button>
+</section>
+
+<!-- 결과 -->
+<section id="result" class="screen">
+  <div class="row"><h2 style="margin:4px 0" id="rTitle">분석 결과</h2><button class="btn ghost" id="btnHome" style="width:auto;margin:0;padding:8px 14px;font-size:14px">처음으로</button></div>
+  <div id="rError" class="card err hidden"></div>
+  <div id="rBody">
+    <div class="stage" id="replayWrap"><video id="rv" playsinline muted controls></video><canvas id="rc"></canvas></div>
+    <div class="kpis">
+      <div class="kpi"><div class="k">반복</div><div class="v" id="kReps">–</div></div>
+      <div class="kpi"><div class="k">평균 자세 점수</div><div class="v" id="kScore">–</div></div>
+      <div class="kpi"><div class="k">평균 속도</div><div class="v" id="kVel">–</div></div>
+      <div class="kpi"><div class="k">속도 손실</div><div class="v" id="kLoss">–</div></div>
+    </div>
+
+    <h2>잘한 점</h2>
+    <div class="card"><ul class="list" id="good"></ul></div>
+    <h2>고칠 점</h2>
+    <div class="card"><ul class="list" id="fix"></ul></div>
+
+    <h2>반복별 속도</h2>
+    <div class="card"><canvas class="chart" id="velChart"></canvas><p class="note" id="fatigue"></p></div>
+
+    <h2 id="sigTitle">관절 각도 변화</h2>
+    <div class="card"><canvas class="chart" id="sigChart"></canvas></div>
+
+    <h2>반복별 상세</h2>
+    <div class="card" style="overflow-x:auto"><table class="reps" id="repTable"></table></div>
+
+    <button class="btn primary" id="btnClaude">Claude에게 코칭 받기<small>분석 데이터를 복사해요 — Claude 앱에 붙여넣기</small></button>
+    <p class="note" id="viewNote"></p>
+    <p class="note">허리 말림(척추 굴곡)이나 그립 같은 세부는 2D 관절 추정으로는 정확히 못 잡아요. 참고용으로 써 주세요.</p>
+  </div>
+</section>
+
+<script type="module">
+import { PoseLandmarker, FilesetResolver } from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs';
+import { EXERCISES, SKELETON, analyze, RepCounter, frameFeatures, toPx, round, claudePrompt } from './analysis.js';
+
+const WASM = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm';
+const MODELS = {
+  lite: 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task',
+  full: 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task',
+  heavy: 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_heavy/float16/1/pose_landmarker_heavy.task',
+};
+const $ = (s) => document.querySelector(s);
+
+// ---------- 설정 ----------
+const settings = (() => {
+  const d = { ex: 'squat', height: 175, model: 'full', voice: true };
+  try { return { ...d, ...JSON.parse(localStorage.getItem('formcheck') || '{}') }; } catch { return d; }
+})();
+const save = () => { try { localStorage.setItem('formcheck', JSON.stringify(settings)); } catch {} };
+
+function bindSettings() {
+  document.querySelectorAll('#exSeg button').forEach((b) => {
+    b.classList.toggle('on', b.dataset.ex === settings.ex);
+    b.onclick = () => { settings.ex = b.dataset.ex; save(); bindSettings(); };
+  });
+  $('#height').value = settings.height;
+  $('#height').onchange = (e) => { const v = +e.target.value; if (v >= 120 && v <= 220) { settings.height = v; save(); } };
+  $('#model').value = settings.model;
+  $('#model').onchange = (e) => { settings.model = e.target.value; save(); };
+  $('#voice').checked = settings.voice;
+  $('#voice').onchange = (e) => { settings.voice = e.target.checked; save(); };
+}
+bindSettings();
+
+let current = 'home';
+function show(id) {
+  document.querySelectorAll('.screen').forEach((s) => s.classList.toggle('on', s.id === id));
+  current = id; window.scrollTo(0, 0);
+}
+
+// ---------- 포즈 모델 ----------
+let landmarker = null, lmModel = null;
+async function getLandmarker() {
+  if (landmarker && lmModel === settings.model) return landmarker;
+  if (landmarker) { landmarker.close(); landmarker = null; }
+  const fs = await FilesetResolver.forVisionTasks(WASM);
+  const opts = (delegate) => ({
+    baseOptions: { modelAssetPath: MODELS[settings.model], delegate },
+    runningMode: 'VIDEO', numPoses: 1,
+    minPoseDetectionConfidence: 0.5, minPosePresenceConfidence: 0.5, minTrackingConfidence: 0.5,
+  });
+  try { landmarker = await PoseLandmarker.createFromOptions(fs, opts('GPU')); }
+  catch { landmarker = await PoseLandmarker.createFromOptions(fs, opts('CPU')); }
+  lmModel = settings.model;
+  return landmarker;
+}
+let lastTs = 0;
+const nextTs = (step = 1) => (lastTs = Math.max(lastTs + step, Math.floor(performance.now())));
+
+// ---------- 그리기 ----------
+function drawPose(ctx, lm, opt) {
+  const { W, H, side = 'L', cfg, view = 'side', trail = [], label = null } = opt;
+  ctx.clearRect(0, 0, W, H);
+  if (!lm) return;
+  const u = Math.max(W, H) / 400;
+  const o = side === 'L' ? 0 : 1;
+  const near = new Set([11, 13, 15, 23, 25, 27, 29, 31].map((i) => i + o));
+
+  if (view === 'side' && cfg.key !== 'bench') {
+    const mx = (lm[29 + o].x + lm[31 + o].x) / 2;
+    ctx.save(); ctx.setLineDash([6 * u, 6 * u]); ctx.strokeStyle = 'rgba(255,255,255,.45)'; ctx.lineWidth = 1.2 * u;
+    ctx.beginPath(); ctx.moveTo(mx, 0); ctx.lineTo(mx, H); ctx.stroke(); ctx.restore();
+  }
+  if (trail.length > 1) {
+    ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.5 * u; ctx.lineJoin = 'round';
+    ctx.beginPath(); trail.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); ctx.stroke();
+  }
+  for (const [a, b] of SKELETON) {
+    const isNear = near.has(a) && near.has(b);
+    ctx.strokeStyle = isNear ? '#c6ff3d' : 'rgba(198,255,61,.35)';
+    ctx.lineWidth = (isNear ? 3.2 : 2) * u;
+    ctx.beginPath(); ctx.moveTo(lm[a].x, lm[a].y); ctx.lineTo(lm[b].x, lm[b].y); ctx.stroke();
+  }
+  for (let i = 11; i < 33; i++) {
+    ctx.fillStyle = near.has(i) ? '#fff' : 'rgba(255,255,255,.4)';
+    ctx.beginPath(); ctx.arc(lm[i].x, lm[i].y, (near.has(i) ? 3.6 : 2.4) * u, 0, 7); ctx.fill();
+  }
+  if (label != null && Number.isFinite(label)) {
+    const j = { knee: 25, hip: 23, elbow: 13 }[cfg.signal] + o;
+    const txt = `${Math.round(label)}°`;
+    ctx.font = `700 ${14 * u}px -apple-system, sans-serif`;
+    const tw = ctx.measureText(txt).width;
+    const x = lm[j].x + 10 * u, y = lm[j].y - 10 * u;
+    ctx.fillStyle = 'rgba(0,0,0,.65)'; ctx.fillRect(x - 4 * u, y - 15 * u, tw + 8 * u, 20 * u);
+    ctx.fillStyle = '#c6ff3d'; ctx.fillText(txt, x, y);
+  }
+}
+
+function sizeCanvas(c) {
+  const dpr = window.devicePixelRatio || 1;
+  const w = c.clientWidth, h = c.clientHeight;
+  c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
+  const ctx = c.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { ctx, w, h };
+}
+
+const once = (el, ev, ms = 3000) => new Promise((res) => {
+  let done = false;
+  const f = () => { if (!done) { done = true; el.removeEventListener(ev, f); res(); } };
+  el.addEventListener(ev, f); setTimeout(f, ms);
+});
+
+const speak = (n) => {
+  if (!settings.voice || !('speechSynthesis' in window)) return;
+  try { const u = new SpeechSynthesisUtterance(String(n)); u.lang = 'ko-KR'; u.rate = 1.2; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch {}
+};
+
+// ---------- 실시간 카메라 ----------
+let live = null;
+$('#btnLive').onclick = () => startLive('environment');
+$('#btnFlip').onclick = () => { const f = live?.facing === 'environment' ? 'user' : 'environment'; stopLive(false); startLive(f); };
+$('#btnStop').onclick = () => stopLive(true);
+
+async function startLive(facing) {
+  const cfg = EXERCISES[settings.ex];
+  show('live');
+  $('#lExName').textContent = cfg.name; $('#lSigName').textContent = cfg.signalName;
+  $('#lCount').textContent = '0'; $('#lAng').textContent = '–'; $('#lVel').textContent = '–';
+  const toast = $('#lToast'); toast.classList.remove('hidden'); toast.textContent = '카메라 켜는 중…';
+  const v = $('#lv');
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+  } catch (e) {
+    toast.textContent = '카메라를 켤 수 없어요. 브라우저 카메라 권한을 확인해 주세요.'; return;
+  }
+  v.srcObject = stream; v.style.transform = facing === 'user' ? 'scaleX(-1)' : '';
+  $('#lc').style.transform = v.style.transform;
+  await v.play().catch(() => {});
+  await once(v, 'loadeddata', 1500);
+  toast.textContent = '모델 불러오는 중…';
+  let lmk;
+  try { lmk = await getLandmarker(); } catch (e) { toast.textContent = '모델을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.'; return; }
+  toast.textContent = '몸 전체가 보이게 서 주세요';
+
+  const W = v.videoWidth, H = v.videoHeight;
+  const c = $('#lc'); c.width = W; c.height = H;
+  let recorder = null, chunks = [];
+  try {
+    const mime = ['video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find((m) => window.MediaRecorder && MediaRecorder.isTypeSupported(m));
+    if (mime) { recorder = new MediaRecorder(stream, { mimeType: mime }); recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data); recorder.start(1000); }
+  } catch { recorder = null; }
+
+  live = { facing, stream, cfg, W, H, frames: [], counter: new RepCounter(cfg), t0: performance.now(), recorder, chunks, ema: null, sideScore: 0, running: true, lastVT: -1 };
+  const ctx = c.getContext('2d');
+  const loop = () => {
+    if (!live?.running) return;
+    if (v.currentTime !== live.lastVT) {
+      live.lastVT = v.currentTime;
+      const res = lmk.detectForVideo(v, nextTs());
+      const t = (performance.now() - live.t0) / 1000;
+      const raw = res.landmarks?.[0] ? toPx(res.landmarks[0], W, H) : null;
+      live.frames.push({ t, lm: raw });
+      if (raw) {
+        toast.classList.add('hidden');
+        live.ema = live.ema ? raw.map((p, i) => ({ x: live.ema[i].x * 0.5 + p.x * 0.5, y: live.ema[i].y * 0.5 + p.y * 0.5, v: p.v })) : raw;
+        let l = 0, r = 0; for (const i of [11, 13, 15, 23, 25, 27]) { l += raw[i].v; r += raw[i + 1].v; }
+        live.sideScore = live.sideScore * 0.95 + (l - r) * 0.05;
+        const side = live.sideScore >= 0 ? 'L' : 'R';
+        const f = frameFeatures(live.ema, side, 'side', cfg);
+        const s = f[cfg.signal];
+        $('#lAng').textContent = Number.isFinite(s) ? `${Math.round(s)}°` : '–';
+        const hit = live.counter.push(s, t, f.barY);
+        if (hit) {
+          $('#lCount').textContent = hit.count; speak(hit.count);
+          const pxm = f.segLeg / (0.779 * settings.height / 100);
+          const pxmArm = f.segArm / (0.332 * settings.height / 100);
+          const vel = hit.con > 0.1 ? Math.abs(hit.dy) / (cfg.scaleBy === 'arm' ? pxmArm : pxm) / hit.con : NaN;
+          if (Number.isFinite(vel)) $('#lVel').textContent = `${vel.toFixed(2)} m/s`;
+        }
+        drawPose(ctx, live.ema, { W, H, side, cfg, label: s });
+      } else {
+        ctx.clearRect(0, 0, W, H);
+      }
+    }
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+}
+
+async function stopLive(report) {
+  if (!live) { show('home'); return; }
+  const L = live; L.running = false; live = null;
+  let url = null;
+  if (L.recorder && L.recorder.state !== 'inactive') {
+    const stopped = once(L.recorder, 'stop', 2000);
+    L.recorder.stop(); await stopped;
+    if (L.chunks.length) url = URL.createObjectURL(new Blob(L.chunks, { type: L.recorder.mimeType }));
+  }
+  L.stream.getTracks().forEach((t) => t.stop());
+  $('#lv').srcObject = null;
+  if (!report) return;
+  const A = analyze(L.frames, L.W, L.H, settings.ex, settings.height);
+  renderResult(A, url, L.facing === 'user');
+}
+
+// ---------- 영상 파일 분석 ----------
+let cancelFlag = false;
+$('#btnCancel').onclick = () => { cancelFlag = true; };
+$('#file').onchange = async (e) => {
+  const file = e.target.files?.[0]; e.target.value = '';
+  if (!file) return;
+  cancelFlag = false;
+  show('busy');
+  const url = URL.createObjectURL(file);
+  const v = $('#av'); v.src = url; v.muted = true;
+  await once(v, 'loadedmetadata', 5000);
+  try { await v.play(); v.pause(); } catch {}
+  const prog = $('#prog'), msg = $('#busyMsg');
+  prog.style.width = '0%'; msg.textContent = '모델 불러오는 중…';
+  let lmk;
+  try { lmk = await getLandmarker(); } catch { msg.textContent = '모델을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.'; return; }
+
+  const W = v.videoWidth, H = v.videoHeight, dur = v.duration;
+  if (!W || !Number.isFinite(dur)) { msg.textContent = '이 영상 형식은 읽을 수 없어요.'; return; }
+  const c = $('#ac'); c.width = W; c.height = H; const ctx = c.getContext('2d');
+  const cfg = EXERCISES[settings.ex];
+  const step = dur > 45 ? 1 / 15 : 1 / 30;
+  const frames = [];
+  for (let t = 0; t <= dur; t += step) {
+    if (cancelFlag) { URL.revokeObjectURL(url); show('home'); return; }
+    v.currentTime = Math.min(t, dur - 0.001);
+    await once(v, 'seeked', 1500);
+    const res = lmk.detectForVideo(v, nextTs(34));
+    const lm = res.landmarks?.[0] ? toPx(res.landmarks[0], W, H) : null;
+    frames.push({ t: v.currentTime, lm });
+    drawPose(ctx, lm, { W, H, cfg });
+    prog.style.width = `${Math.min(100, (t / dur) * 100)}%`;
+    msg.textContent = `${frames.length}프레임 분석 중… (${Math.round((t / dur) * 100)}%)`;
+  }
+  const A = analyze(frames, W, H, settings.ex, settings.height);
+  renderResult(A, url, false);
+};
+
+// ---------- 결과 ----------
+let resultUrl = null, replayRaf = 0, lastResult = null;
+$('#btnHome').onclick = () => {
+  cancelAnimationFrame(replayRaf);
+  const v = $('#rv'); v.pause(); v.removeAttribute('src'); v.load();
+  if (resultUrl) URL.revokeObjectURL(resultUrl); resultUrl = null;
+  show('home');
+};
+
+function findFrame(F, t) {
+  let lo = 0, hi = F.length - 1;
+  while (lo < hi) { const m = (lo + hi) >> 1; if (F[m].t < t) lo = m + 1; else hi = m; }
+  return lo;
+}
+
+function renderResult(A, url, mirrored) {
+  show('result');
+  resultUrl = url;
+  lastResult = A.error ? null : A;
+  const err = $('#rError'), body = $('#rBody');
+  if (A.error) { err.textContent = A.error; err.classList.remove('hidden'); body.classList.add('hidden'); return; }
+  err.classList.add('hidden'); body.classList.remove('hidden');
+  const { cfg, summary: S, reps, F } = A;
+  $('#rTitle').textContent = `${cfg.name} 분석 결과`;
+
+  // 리플레이
+  const wrap = $('#replayWrap');
+  if (url) {
+    wrap.classList.remove('hidden');
+    const v = $('#rv'), c = $('#rc');
+    v.src = url; v.currentTime = 0;
+    v.style.transform = c.style.transform = mirrored ? 'scaleX(-1)' : '';
+    c.width = A.W; c.height = A.H;
+    const ctx = c.getContext('2d');
+    const tick = () => {
+      if (current !== 'result') return;
+      const t = v.currentTime;
+      if (F.length && t >= F[0].t - 0.2 && t <= F[F.length - 1].t + 0.2) {
+        const i = findFrame(F, t);
+        const rep = reps.find((r) => i >= r.s && i <= r.e);
+        const from = rep ? rep.s : Math.max(0, i - 45);
+        const trail = F.slice(from, i + 1).map((f) => ({ x: f.barX, y: f.barY }));
+        drawPose(ctx, F[i].lm, { W: A.W, H: A.H, side: A.side, cfg, view: A.view, trail, label: F[i][cfg.signal] });
+        const done = reps.filter((r) => F[r.e].t <= t).length;
+        const u = Math.max(A.W, A.H) / 400;
+        ctx.save();
+        if (mirrored) { ctx.translate(A.W, 0); ctx.scale(-1, 1); }
+        ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(8 * u, 8 * u, 70 * u, 40 * u);
+        ctx.fillStyle = '#c6ff3d'; ctx.font = `800 ${28 * u}px -apple-system, sans-serif`;
+        ctx.fillText(String(done), 16 * u, 38 * u);
+        ctx.fillStyle = '#fff'; ctx.font = `600 ${10 * u}px -apple-system, sans-serif`;
+        ctx.fillText('REPS', 44 * u, 38 * u);
+        ctx.restore();
+      } else ctx.clearRect(0, 0, A.W, A.H);
+      replayRaf = requestAnimationFrame(tick);
+    };
+    cancelAnimationFrame(replayRaf); replayRaf = requestAnimationFrame(tick);
+  } else wrap.classList.add('hidden');
+
+  // KPI
+  $('#kReps').innerHTML = `${S.count}<small>회</small>`;
+  $('#kScore').innerHTML = S.count ? `${Math.round(S.avgScore)}<small>/100</small>` : '–';
+  $('#kVel').innerHTML = Number.isFinite(S.avgMcv) ? `${S.avgMcv.toFixed(2)}<small>m/s</small>` : '–';
+  $('#kLoss').innerHTML = Number.isFinite(S.velLoss) ? `${Math.round(S.velLoss)}<small>%</small>` : '<small>3회 이상 필요</small>';
+
+  const good = $('#good'), fix = $('#fix');
+  good.innerHTML = S.strengths.length ? S.strengths.map((s) => `<li><span class="dot" style="background:var(--good)"></span>${s}</li>`).join('')
+    : '<li class="cue">아직 뚜렷한 강점을 찾지 못했어요.</li>';
+  if (!S.count) fix.innerHTML = `<li><b>반복이 검출되지 않았어요</b><span class="cue">${cfg.name}을(를) 선택했는지, 몸 전체가 보이는지 확인해 주세요.</span></li>`;
+  else fix.innerHTML = S.fixes.length ? S.fixes.map((f) => `<li><b><span class="dot" style="background:var(--warn)"></span>${f.title} · ${f.n}/${S.count}회</b><span class="cue">${f.cue}</span></li>`).join('')
+    : '<li>측정 항목에서 지적할 부분이 없어요. 👍</li>';
+  $('#fatigue').textContent = S.fatigue || '';
+  $('#viewNote').textContent = A.view === 'side'
+    ? '측면 촬영으로 인식했어요.'
+    : '정면 촬영으로 인식했어요. 상체 각도·바 경로는 측면 영상에서만 평가해요.';
+
+  // 표
+  const sigHead = { knee: '무릎', hip: '고관절', elbow: '팔꿈치' }[cfg.signal];
+  $('#repTable').innerHTML = `<tr><th>#</th><th>점수</th><th>속도</th><th>내림/올림</th><th>${sigHead}</th><th>지적</th></tr>` +
+    reps.map((r) => {
+      const col = r.score >= 85 ? 'var(--good)' : r.score >= 70 ? 'var(--warn)' : 'var(--bad)';
+      return `<tr><td>${r.idx}</td><td class="score" style="color:${col}">${r.score}</td><td>${Number.isFinite(r.mcv) ? r.mcv.toFixed(2) : '–'}</td>
+        <td>${r.ecc.toFixed(1)}s / ${r.con.toFixed(1)}s</td><td>${Math.round(r.minAng)}°</td>
+        <td class="flags">${r.flags.map((f) => f.msg).join('<br>') || '<span style="color:var(--good)">—</span>'}</td></tr>`;
+    }).join('');
+
+  $('#sigTitle').textContent = `${cfg.signalName} 변화`;
+  requestAnimationFrame(() => { drawVelChart(A); drawSigChart(A); });
+}
+
+function drawVelChart(A) {
+  const c = $('#velChart'); const { ctx, w, h } = sizeCanvas(c);
+  const reps = A.reps; ctx.clearRect(0, 0, w, h);
+  if (!reps.length) return;
+  const vals = reps.map((r) => (Number.isFinite(r.mcv) ? r.mcv : 0));
+  const maxV = Math.max(...vals) * 1.2 || 1;
+  const pad = { l: 8, r: 8, t: 18, b: 22 };
+  const bw = (w - pad.l - pad.r) / reps.length;
+  const ref = Math.max(...vals.slice(0, 2));
+  vals.forEach((val, i) => {
+    const loss = ref ? (ref - val) / ref : 0;
+    ctx.fillStyle = loss >= 0.3 ? '#f87171' : loss >= 0.2 ? '#fbbf24' : '#c6ff3d';
+    const bh = (val / maxV) * (h - pad.t - pad.b);
+    const x = pad.l + i * bw + bw * 0.18, y = h - pad.b - bh;
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, bw * 0.64, bh, 4) : ctx.rect(x, y, bw * 0.64, bh); ctx.fill();
+    ctx.fillStyle = '#e9edf2'; ctx.font = '600 11px -apple-system, sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(val.toFixed(2), x + bw * 0.32, y - 5);
+    ctx.fillStyle = '#8b95a3'; ctx.fillText(`${i + 1}회`, x + bw * 0.32, h - 6);
+  });
+}
+
+function drawSigChart(A) {
+  const c = $('#sigChart'); const { ctx, w, h } = sizeCanvas(c);
+  const { F, reps, cfg } = A; ctx.clearRect(0, 0, w, h);
+  if (F.length < 2) return;
+  const pad = { l: 34, r: 8, t: 8, b: 20 };
+  const t0 = F[0].t, t1 = F[F.length - 1].t;
+  const X = (t) => pad.l + ((t - t0) / (t1 - t0 || 1)) * (w - pad.l - pad.r);
+  const Y = (a) => pad.t + (1 - (a - 30) / (185 - 30)) * (h - pad.t - pad.b);
+  ctx.fillStyle = 'rgba(198,255,61,.08)';
+  for (const r of reps) ctx.fillRect(X(F[r.s].t), pad.t, X(F[r.e].t) - X(F[r.s].t), h - pad.t - pad.b);
+  ctx.font = '10px -apple-system, sans-serif'; ctx.fillStyle = '#8b95a3'; ctx.textAlign = 'right';
+  for (const a of [60, 90, 120, 150, 180]) {
+    ctx.strokeStyle = '#2a303a'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(pad.l, Y(a)); ctx.lineTo(w - pad.r, Y(a)); ctx.stroke();
+    ctx.fillText(`${a}°`, pad.l - 4, Y(a) + 3);
+  }
+  ctx.strokeStyle = '#c6ff3d'; ctx.lineWidth = 2; ctx.beginPath();
+  F.forEach((f, i) => { const a = Math.max(30, Math.min(185, f[cfg.signal])); i ? ctx.lineTo(X(f.t), Y(a)) : ctx.moveTo(X(f.t), Y(a)); });
+  ctx.stroke();
+  ctx.textAlign = 'center'; ctx.fillStyle = '#8b95a3';
+  ctx.fillText(`${round(t1 - t0, 1)}초`, w - 20, h - 5);
+  reps.forEach((r) => { ctx.fillStyle = '#e9edf2'; ctx.fillText(r.idx, X(F[r.b].t), Y(F[r.b][cfg.signal]) + 14); });
+}
+
+$('#btnClaude').onclick = async () => {
+  if (!lastResult) return;
+  const text = claudePrompt(lastResult);
+  try { await navigator.clipboard.writeText(text); $('#btnClaude').firstChild.textContent = '복사 완료! Claude 앱에 붙여넣으세요'; }
+  catch {
+    const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); $('#btnClaude').firstChild.textContent = '복사 완료! Claude 앱에 붙여넣으세요'; } catch {}
+    ta.remove();
+  }
+  setTimeout(() => { $('#btnClaude').firstChild.textContent = 'Claude에게 코칭 받기'; }, 3000);
+};
+
+if (location.search.includes('debug')) window.__fc = { renderResult, analyze };
+
+// ---------- 설치 ----------
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+if (!standalone) {
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  $('#installHint').textContent = ios
+    ? '설치: Safari 공유 버튼 → "홈 화면에 추가"'
+    : '설치: 브라우저 메뉴 → "홈 화면에 추가" 또는 "앱 설치"';
+}
+</script>
+</body>
+</html>
