@@ -1,5 +1,5 @@
-import { setupTracker } from './tracking.js';
-import { visible, detectView, chooseSide, EXERCISES, SKELETON, analyze, RepCounter, frameFeatures, toPx, round, claudePrompt } from './analysis.js';
+import { setupTracker } from './tracking.js?v=2.1';
+import { visible, detectView, chooseSide, EXERCISES, SKELETON, analyze, RepCounter, frameFeatures, toPx, round, claudePrompt } from './analysis.js?v=2.1';
 
 const WASM = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm';
 const MODELS = {
@@ -857,7 +857,7 @@ document.addEventListener('visibilitychange', () => {
 if (location.search.includes('debug')) window.__fc = { renderResult, analyze, saveSet, db };
 
 // ---------- 설치 ----------
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js?v=2.1',{updateViaCache:'none'}).catch(() => {});
 const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
 if (!standalone) {
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
