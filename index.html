@@ -246,7 +246,7 @@
   </div>
   <button class="btn primary" id="btnTStart">시작</button>
   <button class="btn ghost hidden" id="btnTReset">처음부터</button>
-  <p class="note">시작하면 5초 준비 후 운동이 시작돼요. 구간이 바뀔 때 소리로 알려 주고, 처음 화면의 "음성으로 횟수 세기"가 켜져 있으면 음성으로도 알려 줘요.</p>
+  <p class="note">시작하면 5초 준비 후 운동이 시작돼요. 운동 시작은 종 두 번, 휴식은 낮은 차임, 구간 마지막 3초는 똑딱 소리, 끝나면 종 세 번으로 알려 줘요.</p>
 </section>
 
 <script type="module">
@@ -794,13 +794,55 @@ const PH = { prep: '준비', work: '운동', rest: '휴식', done: '완료' };
 const tm = { phases: [], i: 0, endAt: 0, remain: 0, running: false, iv: 0, ac: null, wake: null, lastBeep: -1 };
 const fmtT = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
-function beep(freq, dur) {
+// 타이머 소리 합성 (순수 함수, 샘플 배열을 돌려줌). 운동 = 링 종 2번, 휴식 = 낮은 2음 차임, 카운트 = 우드블록, 완료 = 종 3번
+function synthSound(kind, sr) {
+  let seed = 7;
+  const rnd = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296) * 2 - 1;
+  const len = { tick: 0.12, work: 1.9, rest: 1.6, done: 2.6 }[kind];
+  const out = new Float32Array(Math.ceil(len * sr));
+  const atk = Math.max(1, Math.floor(0.002 * sr));
+  const tone = (t0, f, a, tau, det) => {
+    const s0 = Math.floor(t0 * sr);
+    for (let i = 0; s0 + i < out.length; i++) {
+      const t = i / sr, env = Math.min(1, i / atk) * Math.exp(-t / tau);
+      if (env < 1e-4 && i > atk) break;
+      out[s0 + i] += a * env * 0.5 * (Math.sin(2 * Math.PI * (f - det) * t) + Math.sin(2 * Math.PI * (f + det) * t));
+    }
+  };
+  const click = (t0, a, tau, k) => {
+    const s0 = Math.floor(t0 * sr); let y = 0;
+    for (let i = 0; s0 + i < out.length; i++) {
+      const env = Math.exp(-i / sr / tau); if (env < 1e-4) break;
+      y += k * (rnd() - y); out[s0 + i] += a * env * y;
+    }
+  };
+  const bell = (t0, f0, g) => {
+    for (const [r, a, tau] of [[1, 1, 1.1], [2.76, 0.45, 0.55], [5.4, 0.2, 0.28], [8.93, 0.1, 0.15]]) tone(t0, f0 * r, a * g, tau, 1.2 * r);
+    click(t0, 0.35 * g, 0.004, 0.6);
+  };
+  if (kind === 'tick') { tone(0, 1250, 0.9, 0.03, 0); tone(0, 2900, 0.35, 0.015, 0); click(0, 0.5, 0.006, 0.5); }
+  if (kind === 'work') { bell(0, 880, 1); bell(0.28, 880, 0.9); }
+  if (kind === 'rest') {
+    for (const [r, a, tau] of [[1, 1, 1.0], [2, 0.3, 0.5], [3, 0.12, 0.3]]) tone(0, 587.3 * r, 0.8 * a, tau, 0.8 * r);
+    for (const [r, a, tau] of [[1, 1, 1.0], [2, 0.3, 0.5], [3, 0.12, 0.3]]) tone(0.2, 440 * r, 0.7 * a, tau, 0.6 * r);
+  }
+  if (kind === 'done') { bell(0, 880, 1); bell(0.3, 880, 0.9); bell(0.6, 880, 1); }
+  let peak = 0; for (const v of out) peak = Math.max(peak, Math.abs(v));
+  if (peak > 0) for (let i = 0; i < out.length; i++) out[i] *= 0.85 / peak;
+  return out;
+}
+
+function soundBuf(kind) {
+  const ac = tm.ac; tm.buf ??= {};
+  if (!tm.buf[kind]) {
+    const d = synthSound(kind, ac.sampleRate), b = ac.createBuffer(1, d.length, ac.sampleRate);
+    b.getChannelData(0).set(d); tm.buf[kind] = b;
+  }
+  return tm.buf[kind];
+}
+function playSound(kind) {
   const ac = tm.ac; if (!ac) return;
-  const o = ac.createOscillator(), g = ac.createGain();
-  o.frequency.value = freq; o.connect(g); g.connect(ac.destination);
-  const t = ac.currentTime;
-  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.4, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  o.start(t); o.stop(t + dur + 0.02);
+  const s = ac.createBufferSource(); s.buffer = soundBuf(kind); s.connect(ac.destination); s.start();
 }
 async function requestWake() { try { tm.wake = await navigator.wakeLock?.request('screen'); } catch { tm.wake = null; } }
 function releaseWake() { try { tm.wake?.release(); } catch {} tm.wake = null; }
@@ -835,7 +877,7 @@ function tReset() {
 
 function tFinish() {
   clearInterval(tm.iv); tm.running = false; tm.i = tm.phases.length;
-  beep(1320, 0.6); speak(PH.done); tRender(0);
+  playSound('done'); tRender(0);
   $('#btnTStart').textContent = '다시 시작';
   $('#btnTReset').classList.add('hidden'); $('#tSetup').classList.remove('hidden');
   releaseWake();
@@ -849,10 +891,10 @@ function tTick() {
     const p = tm.phases[tm.i];
     if (!p) { tFinish(); return; }
     tm.endAt += p.d * 1000; left = tm.endAt - now; tm.lastBeep = -1;
-    beep(p.k === 'work' ? 1320 : 660, 0.35); speak(PH[p.k]);
+    playSound(p.k === 'work' ? 'work' : 'rest');
   }
   const s = Math.ceil(left / 1000);
-  if (s >= 1 && s <= 3 && s !== tm.lastBeep) { tm.lastBeep = s; beep(880, 0.12); }
+  if (s >= 1 && s <= 3 && s !== tm.lastBeep) { tm.lastBeep = s; playSound('tick'); }
   tRender(left);
 }
 
@@ -873,6 +915,7 @@ $('#btnTReset').onclick = () => tReset();
 $('#btnTStart').onclick = () => {
   if (!tm.ac) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) tm.ac = new AC(); }
   tm.ac?.resume?.();
+  if (tm.ac) ['tick', 'work', 'rest', 'done'].forEach(soundBuf);
   if (tm.running) {
     tm.remain = tm.endAt - Date.now(); tm.running = false; clearInterval(tm.iv);
     $('#btnTStart').textContent = '계속'; releaseWake(); return;
