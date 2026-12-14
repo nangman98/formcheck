@@ -1,6 +1,6 @@
 // 앱 화면과 MediaPipe 모델을 캐시해서 한 번 연 뒤에는 오프라인에서도 동작
-const CACHE = 'formcheck-v1';
-const SHELL = ['./', './index.html', './analysis.js', './manifest.webmanifest',
+const CACHE = 'formcheck-v2';
+const SHELL = ['./', './index.html', './analysis.js', './app.js', './styles.css', './tracking.js', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {
@@ -8,12 +8,12 @@ self.addEventListener('install', (e) => {
   self.skipWaiting();
 });
 self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))));
+  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith('formcheck-') && k !== CACHE).map((k) => caches.delete(k)))));
   self.clients.claim();
 });
 self.addEventListener('fetch', (e) => {
   const req = e.request;
-  if (req.method !== 'GET') return;
+  if (req.method !== 'GET' || !req.url.startsWith('https:')) return;
   const url = new URL(req.url);
   if (url.origin === location.origin) {
     // 앱 파일: 네트워크 우선(업데이트 반영), 실패 시 캐시

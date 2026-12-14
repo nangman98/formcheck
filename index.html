@@ -12,137 +12,77 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <title>폼체크 · AI 운동 자세 분석</title>
-<style>
-  :root {
-    --bg: #0d0f12; --panel: #161a20; --panel2: #1e232b; --line: #2a303a;
-    --text: #e9edf2; --muted: #8b95a3; --accent: #c6ff3d; --accent-ink: #0d0f12;
-    --good: #4ade80; --warn: #fbbf24; --bad: #f87171;
-    --safe-t: env(safe-area-inset-top); --safe-b: env(safe-area-inset-bottom);
-  }
-  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body { margin: 0; background: var(--bg); color: var(--text);
-    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", sans-serif; }
-  body { min-height: 100dvh; }
-  .screen { display: none; min-height: 100dvh; padding: calc(var(--safe-t) + 16px) 16px calc(var(--safe-b) + 24px); }
-  .screen.on { display: block; }
-  h1 { font-size: 28px; margin: 8px 0 2px; letter-spacing: -0.5px; }
-  h1 span { color: var(--accent); }
-  h2 { font-size: 17px; margin: 24px 0 10px; }
-  .sub { color: var(--muted); font-size: 14px; margin: 0 0 20px; }
-  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 14px; margin-bottom: 12px; }
-  .label { font-size: 13px; color: var(--muted); margin-bottom: 8px; }
-  .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-  .seg button { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 10px;
-    padding: 11px 4px; font-size: 15px; font-weight: 600; }
-  .seg button.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
-  .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-  .row + .row { margin-top: 12px; }
-  input[type=number] { width: 96px; background: var(--panel2); color: var(--text); border: 1px solid var(--line);
-    border-radius: 10px; padding: 9px 10px; font-size: 16px; text-align: right; }
-  select { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 9px 10px; font-size: 15px; }
-  .switch { position: relative; width: 50px; height: 30px; }
-  .switch input { display: none; }
-  .switch span { position: absolute; inset: 0; background: var(--panel2); border: 1px solid var(--line); border-radius: 30px; transition: .2s; }
-  .switch span::after { content: ""; position: absolute; left: 3px; top: 3px; width: 22px; height: 22px; border-radius: 50%; background: var(--muted); transition: .2s; }
-  .switch input:checked + span { background: var(--accent); border-color: var(--accent); }
-  .switch input:checked + span::after { transform: translateX(20px); background: var(--accent-ink); }
-  .btn { display: block; width: 100%; border: 0; border-radius: 14px; padding: 16px; font-size: 17px; font-weight: 700; margin-top: 10px; }
-  .btn.primary { background: var(--accent); color: var(--accent-ink); }
-  .btn.ghost { background: var(--panel2); color: var(--text); border: 1px solid var(--line); }
-  .btn small { display: block; font-weight: 500; font-size: 12px; opacity: .75; margin-top: 3px; }
-  .tips { font-size: 13px; color: var(--muted); line-height: 1.6; margin: 0; padding-left: 18px; }
-  .stage { position: relative; width: 100%; border-radius: 14px; overflow: hidden; background: #000; }
-  .stage video { display: block; width: 100%; height: auto; }
-  .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-  #live { padding: 0; background: #000; }
-  #live .stage { border-radius: 0; height: 100dvh; display: flex; align-items: center; }
-  #live .stage video, #live .stage canvas { width: 100%; height: 100%; object-fit: contain; }
-  #live canvas { object-fit: contain; }
-  .hud { position: absolute; left: 0; right: 0; top: 0; padding: calc(var(--safe-t) + 12px) 16px 12px;
-    display: flex; justify-content: space-between; align-items: flex-start; background: linear-gradient(#000a, #0000); }
-  .hud .count { font-size: 64px; font-weight: 800; line-height: 1; color: var(--accent); font-variant-numeric: tabular-nums; }
-  .hud .count small { display: block; font-size: 13px; color: #fff; font-weight: 600; margin-top: 4px; }
-  .hud .stats { text-align: right; font-size: 14px; line-height: 1.6; font-variant-numeric: tabular-nums; }
-  .hud .stats b { font-size: 20px; }
-  .livebar { position: absolute; left: 0; right: 0; bottom: 0; padding: 12px 16px calc(var(--safe-b) + 16px);
-    display: grid; grid-template-columns: 1fr 2fr; gap: 10px; background: linear-gradient(#0000, #000c); }
-  .livebar .btn { margin: 0; }
-  .toast { position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); background: #000b; padding: 10px 16px; border-radius: 12px; font-size: 15px; text-align: center; }
-  .progress { height: 8px; background: var(--panel2); border-radius: 8px; overflow: hidden; margin: 14px 0 6px; }
-  .progress div { height: 100%; width: 0; background: var(--accent); transition: width .1s; }
-  .center { text-align: center; color: var(--muted); font-size: 14px; }
-  .kpis { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 14px; }
-  .kpi { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 12px; }
-  .kpi .k { font-size: 12px; color: var(--muted); }
-  .kpi .v { font-size: 26px; font-weight: 800; margin-top: 2px; font-variant-numeric: tabular-nums; }
-  .kpi .v small { font-size: 13px; font-weight: 600; color: var(--muted); margin-left: 2px; }
-  .list { margin: 0; padding: 0; list-style: none; }
-  .list li { padding: 10px 0; border-top: 1px solid var(--line); font-size: 14px; line-height: 1.5; }
-  .list li:first-child { border-top: 0; padding-top: 0; }
-  .list li b { display: block; font-size: 15px; }
-  .list li .cue { color: var(--muted); }
-  .list li.day { border-top: 0; padding: 14px 0 2px; font-size: 12px; color: var(--muted); }
-  .list li.day:first-child { padding-top: 0; }
-  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
-  .reps { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
-  .reps th { text-align: left; color: var(--muted); font-weight: 500; padding: 6px 4px; border-bottom: 1px solid var(--line); }
-  .reps td { padding: 9px 4px; border-bottom: 1px solid var(--line); vertical-align: top; }
-  .reps td.flags { color: var(--warn); font-size: 12px; }
-  .score { font-weight: 800; }
-  .chart { width: 100%; height: 180px; display: block; }
-  .note { font-size: 12px; color: var(--muted); line-height: 1.6; margin-top: 8px; }
-  .err { color: var(--bad); }
-  .hidden { display: none !important; }
-  .tclock { text-align: center; padding: 26px 14px; border-radius: 16px; background: var(--panel); border: 1px solid var(--line); }
-  .tclock .ph { font-size: 22px; font-weight: 800; }
-  .tclock .tm { font-size: 88px; font-weight: 800; line-height: 1.05; font-variant-numeric: tabular-nums; margin: 6px 0; }
-  .tclock .rd { font-size: 15px; color: var(--muted); }
-  .tclock.work { border-color: var(--accent); } .tclock.work .ph, .tclock.work .tm { color: var(--accent); }
-  .tclock.rest { border-color: #60a5fa; } .tclock.rest .ph, .tclock.rest .tm { color: #60a5fa; }
-  .tclock.prep .ph, .tclock.prep .tm { color: var(--warn); }
-</style>
+<link rel="stylesheet" href="./styles.css">
 </head>
-<body>
+<body><dialog id="editor"><form id="editForm"><div class="row"><h2 id="editTitle"></h2><button type="button" class="chip" id="closeEdit">닫기</button></div>
+    <p class="note" id="editDate"></p>
+    <label class="row">중량 (kg)<input id="editKg" type="number" min="0" max="1500" step=".01" inputmode="decimal"></label>
+    <label class="row">체감 강도 (RPE)<input id="rpe" type="number" min="1" max="10" step=".5" inputmode="decimal" placeholder="1–10"></label>
+    <label class="row">남은 반복 수 (RIR)<input id="rir" type="number" min="0" max="30" inputmode="numeric"></label>
+    <label class="row">세트 전 휴식 (초)<input id="restSec" type="number" min="0" max="7200" inputmode="numeric"></label>
+    <label>메모<input id="memo" maxlength="250" placeholder="다음 세트에 기억할 점"></label>
+    <div id="repDetails"></div><button class="btn primary">저장</button><button type="button" class="btn ghost err" id="removeSet">이 세트 삭제</button>
+  </form></dialog>
 
 <!-- 홈 -->
 <section id="home" class="screen on">
-  <h1>폼<span>체크</span></h1>
-  <p class="sub">카메라만으로 자세·반복 횟수·속도를 분석해요. 영상은 기기 밖으로 나가지 않아요.</p>
-
+  <header class="row"><h1>폼<span>체크</span></h1><button id="prefs" class="chip">촬영 설정</button></header>
+  <article class="hero">
+    <div class="eyebrow">이번 주 운동</div>
+    <strong id="weekly">0 <small>세트</small></strong>
+    <div id="volume">기록한 중량 합계 0 kg</div>
+    <div id="week" aria-label="요일별 운동 기록"></div>
+    <svg class="figure" aria-hidden="true" viewBox="0 0 170 175" fill="none">
+      <g stroke="#c6ff3d" opacity=".16"><circle cx="88" cy="90" r="70"/><circle cx="88" cy="90" r="54"/><path d="M8 90h156M88 10v157M20 154h136"/></g>
+      <g stroke-linecap="round" stroke-linejoin="round">
+        <path stroke="#48603b" stroke-width="13" d="m88 51-23 44 64 5-12 49h23M85 54l12 24 17-34"/>
+        <path stroke="#ccf5aa" stroke-width="17" d="M77 51 51 98l59 9-17 42h21"/>
+        <path stroke="#27362a" stroke-width="23" d="M77 53 54 94"/>
+        <circle cx="92" cy="28" r="13" fill="#ccf5aa"/>
+        <path stroke="#c6ff3d" stroke-width="3" d="M77 51 51 98l59 9-17 42M77 51 60 74l-8-30"/>
+        <path stroke="#ecf9dc" stroke-width="5" d="M18 43h129"/>
+        <path stroke="#90ad81" stroke-width="10" d="M31 29v28M136 29v28"/>
+        <g fill="#c6ff3d" stroke="#152210" stroke-width="2"><circle cx="77" cy="51" r="5"/><circle cx="51" cy="98" r="5"/><circle cx="110" cy="107" r="5"/><circle cx="93" cy="149" r="5"/></g>
+      </g>
+    </svg>
+  </article>
+  <h2>세트 시작</h2>
   <div class="card">
-    <div class="label">운동</div>
+    
     <div class="seg" id="exSeg">
       <button data-ex="squat">스쿼트</button>
       <button data-ex="deadlift">데드리프트</button>
-      <button data-ex="bench">벤치프레스</button>
+      <button data-ex="bench">벤치프레스</button><button data-ex="pushup">푸시업</button>
     </div>
   </div>
 
-  <div class="card">
-    <div class="row"><span>키 (속도 계산용)</span><span><input id="height" type="number" inputmode="numeric" min="120" max="220"> cm</span></div>
-    <div class="row"><span>분석 모델</span>
-      <select id="model"><option value="full">정확하게</option><option value="lite">빠르게</option><option value="heavy">최고 정확도 (느림)</option></select>
-    </div>
-    <div class="row"><span>음성으로 횟수 세기</span><label class="switch"><input id="voice" type="checkbox"><span></span></label></div>
-  </div>
-
-  <button class="btn primary" id="btnLive">실시간 카메라<small>폰을 세워두고 바로 운동</small></button>
-  <label class="btn ghost" style="text-align:center">영상 불러와서 분석<small>찍어둔 세트 영상 분석</small>
-    <input id="file" type="file" accept="video/*" class="hidden">
-  </label>
-  <button class="btn ghost" id="btnHistory">기록 보기<small id="histCount">분석한 세트가 자동으로 쌓여요</small></button>
-  <button class="btn ghost" id="btnTimer">인터벌 타이머<small>버피·서킷처럼 운동과 휴식을 번갈아</small></button>
-
-  <h2>촬영 팁</h2>
+  <div class="row load"><label for="kg">중량 <small>· 선택</small></label><span><input type="number" id="kg" min="0" max="1500" step="0.01" inputmode="decimal" placeholder="—"> kg</span></div>
+  <button class="btn primary" id="btnLive">카메라로 시작<small>관절 인식 5초 후 자동 시작</small></button>
+  <button class="btn ghost" id="pick">영상 불러오기</button>
+  <input id="file" type="file" accept="video/*" class="hidden">
+  <p class="center note" id="hint"></p>
+  <p class="center note">영상은 이 기기에서만 분석해요.</p>
+  <div class="row"><h2>최근 운동</h2><button class="link" id="allSets">전체 보기 ›</button></div>
+  <div class="card" id="recent"></div>
+  <details><summary>촬영 팁과 측정 한계</summary>
   <ul class="tips">
     <li>폰을 고정하고 <b>옆에서</b> 찍으면 가장 정확해요 (스쿼트는 정면이면 무릎 모임 체크).</li>
     <li>머리부터 발끝까지 전부 화면에 들어오게 해 주세요.</li>
     <li>엉덩이 높이 정도에서 수평으로 찍는 게 좋아요.</li>
     <li>속도는 키로 환산한 추정치예요. 같은 조건에서 세트끼리 비교할 때 가장 유용해요.</li>
   </ul>
-  <p class="note" id="installHint"></p>
+  <p class="note" id="installHint"></p></details>
 </section>
 
+<nav><button id="navHome" data-page="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 3l9 8v10h-6v-7H9v7H3Z"/></svg>홈</button><button id="btnHistory" data-page="history"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V10m7 10V4m7 16v-7"/></svg>기록</button><button id="btnTimer" data-page="timer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 2h6M12 5v1m0 4v5l3 1M20 14a8 8 0 1 1-16 0 8 8 0 1 1 16 0"/></svg>타이머</button><button id="navSettings" data-page="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21v-2a7 5 0 0 1 14 0v2M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0"/></svg>설정</button></nav><section class="screen" id="settings"><h2>촬영 설정</h2>  <div class="card">
+    <div class="row"><span>키 (속도 계산용)</span><span><input id="height" aria-label="키" type="number" inputmode="numeric" min="120" max="220"> cm</span></div>
+    <div class="row"><span>분석 모델</span>
+      <select id="model" aria-label="분석 모델"><option value="full">정확하게</option><option value="lite">빠르게</option><option value="heavy">최고 정확도 (느림)</option></select>
+    </div>
+    <div class="row"><span>음성으로 횟수 세기</span><label class="switch"><input aria-label="음성으로 횟수 세기" id="voice" type="checkbox"><span></span></label></div>
+  </div>
+
+<p class="note">키로 어깨 또는 손목의 이동 속도를 추정해요. 모델을 처음 사용할 때 인터넷 연결이 필요해요.</p><button id="apply" class="btn primary">완료</button></section>
 <!-- 실시간 -->
 <section id="live" class="screen">
   <div class="stage">
@@ -178,13 +118,17 @@
   <div id="rError" class="card err hidden"></div>
   <div id="rBody">
     <div class="stage" id="replayWrap"><video id="rv" playsinline muted controls></video><canvas id="rc"></canvas></div>
-    <div class="kpis">
+    <div id="replayTools">
+      <div class="row tools"><button id="prevFrame">이전</button><select aria-label="재생 속도" id="rate"><option value="1">1배속</option><option value=".5">0.5배속</option><option value=".25">0.25배속</option></select><button id="nextFrame">다음</button><a id="download">영상 저장</a></div>
+      <div id="clips"></div><p class="note">반복을 누르면 해당 구간만 재생해요. 주황색은 확인할 반복이에요.</p>
+      <div id="tracking"></div>
+    </div><div id="quality" class="note"></div><div class="kpis">
       <div class="kpi"><div class="k">반복</div><div class="v" id="kReps">–</div></div>
       <div class="kpi"><div class="k">평균 자세 점수</div><div class="v" id="kScore">–</div></div>
-      <div class="kpi"><div class="k">평균 속도</div><div class="v" id="kVel">–</div></div>
+      <div class="kpi"><div class="k">관절 추정 속도</div><div class="v" id="kVel">–</div></div>
       <div class="kpi"><div class="k">속도 손실</div><div class="v" id="kLoss">–</div></div>
     </div>
-    <p class="note" id="savedNote"></p>
+    <p class="note" id="savedNote"></p><button class="chip" id="editSet">세트 정보와 메모 수정</button><div id="coach"></div>
 
     <h2>잘한 점</h2>
     <div class="card"><ul class="list" id="good"></ul></div>
@@ -192,7 +136,7 @@
     <div class="card"><ul class="list" id="fix"></ul></div>
 
     <h2>반복별 속도</h2>
-    <div class="card"><canvas class="chart" id="velChart" style="height:210px"></canvas><p class="note" id="fatigue"></p></div>
+    <div class="card" style="overflow:auto"><canvas class="chart" id="velChart" style="height:210px"></canvas><p class="note" id="fatigue"></p></div>
 
     <h2 id="sigTitle">관절 각도 변화</h2>
     <div class="card"><canvas class="chart" id="sigChart"></canvas></div>
@@ -214,10 +158,11 @@
     <div class="seg" id="hExSeg">
       <button data-ex="squat">스쿼트</button>
       <button data-ex="deadlift">데드리프트</button>
-      <button data-ex="bench">벤치프레스</button>
+      <button data-ex="bench">벤치프레스</button><button data-ex="pushup">푸시업</button>
     </div>
   </div>
   <div class="card">
+    <div class="row filters"><select id="viewFilter" aria-label="방향"><option value="side">측면</option><option value="front">정면</option></select><select id="weightFilter" aria-label="중량"></select></div>
     <div class="seg" id="hMetric">
       <button data-m="avgMcv">평균 속도</button>
       <button data-m="avgScore">자세 점수</button>
@@ -226,16 +171,21 @@
     <canvas class="chart" id="trendChart" style="margin-top:12px"></canvas>
     <p class="note" id="trendNote"></p>
   </div>
+  <p class="note" id="best"></p>
+  <div class="row"><input type="date" id="calendar" aria-label="날짜별 기록"><button class="chip" id="clearDate">전체 날짜</button></div>
   <div class="card"><ul class="list" id="histList"></ul></div>
+  <button class="chip" id="backup">JSON 백업</button> <button class="chip" id="csv">CSV 저장</button> <button class="chip" id="restore">복원</button><input type="file" id="backupFile" class="hidden" accept=".json">
+  <p class="note" id="storageStatus">백업에는 세트 정보만 포함돼요. 복원 시 같은 ID의 기록은 유지해요.</p>
+  
 </section>
 
 <!-- 인터벌 타이머 -->
 <section id="timer" class="screen">
   <div class="row"><h2 style="margin:4px 0">인터벌 타이머</h2><button class="btn ghost" id="btnTimerHome" style="width:auto;margin:0;padding:8px 14px;font-size:14px">처음으로</button></div>
   <div class="card" id="tSetup" style="margin-top:12px">
-    <div class="row"><span>운동</span><span><input id="tWork" type="number" inputmode="numeric" min="5" max="3600"> 초</span></div>
-    <div class="row"><span>휴식</span><span><input id="tRest" type="number" inputmode="numeric" min="0" max="3600"> 초</span></div>
-    <div class="row"><span>라운드</span><span><input id="tRounds" type="number" inputmode="numeric" min="1" max="99"> 회</span></div>
+    <div class="row"><span>운동</span><span><input id="tWork" aria-label="운동 초" type="number" inputmode="numeric" min="5" max="3600"> 초</span></div>
+    <div class="row"><span>휴식</span><span><input id="tRest" aria-label="휴식 초" type="number" inputmode="numeric" min="0" max="3600"> 초</span></div>
+    <div class="row"><span>라운드</span><span><input id="tRounds" aria-label="라운드" type="number" inputmode="numeric" min="1" max="99"> 회</span></div>
     <p class="note" id="tTotal"></p>
   </div>
   <div class="tclock" id="tClock">
@@ -249,698 +199,6 @@
   <p class="note">시작하면 5초 준비 후 운동이 시작돼요. 운동 시작은 종 두 번, 휴식은 낮은 차임, 구간 마지막 3초는 똑딱 소리, 끝나면 종 세 번으로 알려 줘요.</p>
 </section>
 
-<script type="module">
-import { PoseLandmarker, FilesetResolver } from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs';
-import { EXERCISES, SKELETON, analyze, RepCounter, frameFeatures, toPx, round, claudePrompt } from './analysis.js';
-
-const WASM = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm';
-const MODELS = {
-  lite: 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task',
-  full: 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task',
-  heavy: 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_heavy/float16/1/pose_landmarker_heavy.task',
-};
-const $ = (s) => document.querySelector(s);
-
-// ---------- 설정 ----------
-const settings = (() => {
-  const d = { ex: 'squat', height: 175, model: 'full', voice: true, tWork: 60, tRest: 20, tRounds: 8 };
-  try { return { ...d, ...JSON.parse(localStorage.getItem('formcheck') || '{}') }; } catch { return d; }
-})();
-const save = () => { try { localStorage.setItem('formcheck', JSON.stringify(settings)); } catch {} };
-
-function bindSettings() {
-  document.querySelectorAll('#exSeg button').forEach((b) => {
-    b.classList.toggle('on', b.dataset.ex === settings.ex);
-    b.onclick = () => { settings.ex = b.dataset.ex; save(); bindSettings(); };
-  });
-  $('#height').value = settings.height;
-  $('#height').onchange = (e) => { const v = +e.target.value; if (v >= 120 && v <= 220) { settings.height = v; save(); } };
-  $('#model').value = settings.model;
-  $('#model').onchange = (e) => { settings.model = e.target.value; save(); };
-  $('#voice').checked = settings.voice;
-  $('#voice').onchange = (e) => { settings.voice = e.target.checked; save(); };
-}
-bindSettings();
-
-let current = 'home';
-function show(id) {
-  document.querySelectorAll('.screen').forEach((s) => s.classList.toggle('on', s.id === id));
-  current = id; window.scrollTo(0, 0);
-}
-
-// ---------- 포즈 모델 ----------
-let landmarker = null, lmModel = null;
-async function getLandmarker() {
-  if (landmarker && lmModel === settings.model) return landmarker;
-  if (landmarker) { landmarker.close(); landmarker = null; }
-  const fs = await FilesetResolver.forVisionTasks(WASM);
-  const opts = (delegate) => ({
-    baseOptions: { modelAssetPath: MODELS[settings.model], delegate },
-    runningMode: 'VIDEO', numPoses: 1,
-    minPoseDetectionConfidence: 0.5, minPosePresenceConfidence: 0.5, minTrackingConfidence: 0.5,
-  });
-  try { landmarker = await PoseLandmarker.createFromOptions(fs, opts('GPU')); }
-  catch { landmarker = await PoseLandmarker.createFromOptions(fs, opts('CPU')); }
-  lmModel = settings.model;
-  return landmarker;
-}
-let lastTs = 0;
-const nextTs = (step = 1) => (lastTs = Math.max(lastTs + step, Math.floor(performance.now())));
-
-// ---------- 그리기 ----------
-function drawPose(ctx, lm, opt) {
-  const { W, H, side = 'L', cfg, view = 'side', trail = [], label = null } = opt;
-  ctx.clearRect(0, 0, W, H);
-  if (!lm) return;
-  const u = Math.max(W, H) / 400;
-  const o = side === 'L' ? 0 : 1;
-  const near = new Set([11, 13, 15, 23, 25, 27, 29, 31].map((i) => i + o));
-
-  if (view === 'side' && cfg.key !== 'bench') {
-    const mx = (lm[29 + o].x + lm[31 + o].x) / 2;
-    ctx.save(); ctx.setLineDash([6 * u, 6 * u]); ctx.strokeStyle = 'rgba(255,255,255,.45)'; ctx.lineWidth = 1.2 * u;
-    ctx.beginPath(); ctx.moveTo(mx, 0); ctx.lineTo(mx, H); ctx.stroke(); ctx.restore();
-  }
-  if (trail.length > 1) {
-    ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.5 * u; ctx.lineJoin = 'round';
-    ctx.beginPath(); trail.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); ctx.stroke();
-  }
-  for (const [a, b] of SKELETON) {
-    const isNear = near.has(a) && near.has(b);
-    ctx.strokeStyle = isNear ? '#c6ff3d' : 'rgba(198,255,61,.35)';
-    ctx.lineWidth = (isNear ? 3.2 : 2) * u;
-    ctx.beginPath(); ctx.moveTo(lm[a].x, lm[a].y); ctx.lineTo(lm[b].x, lm[b].y); ctx.stroke();
-  }
-  for (let i = 11; i < 33; i++) {
-    ctx.fillStyle = near.has(i) ? '#fff' : 'rgba(255,255,255,.4)';
-    ctx.beginPath(); ctx.arc(lm[i].x, lm[i].y, (near.has(i) ? 3.6 : 2.4) * u, 0, 7); ctx.fill();
-  }
-  if (label != null && Number.isFinite(label)) {
-    const j = { knee: 25, hip: 23, elbow: 13 }[cfg.signal] + o;
-    const txt = `${Math.round(label)}°`;
-    ctx.font = `700 ${14 * u}px -apple-system, sans-serif`;
-    const tw = ctx.measureText(txt).width;
-    const x = lm[j].x + 10 * u, y = lm[j].y - 10 * u;
-    ctx.fillStyle = 'rgba(0,0,0,.65)'; ctx.fillRect(x - 4 * u, y - 15 * u, tw + 8 * u, 20 * u);
-    ctx.fillStyle = '#c6ff3d'; ctx.fillText(txt, x, y);
-  }
-}
-
-function sizeCanvas(c) {
-  const dpr = window.devicePixelRatio || 1;
-  const w = c.clientWidth, h = c.clientHeight;
-  c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
-  const ctx = c.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  return { ctx, w, h };
-}
-
-const once = (el, ev, ms = 3000) => new Promise((res) => {
-  let done = false;
-  const f = () => { if (!done) { done = true; el.removeEventListener(ev, f); res(); } };
-  el.addEventListener(ev, f); setTimeout(f, ms);
-});
-
-const speak = (n) => {
-  if (!settings.voice || !('speechSynthesis' in window)) return;
-  try { const u = new SpeechSynthesisUtterance(String(n)); u.lang = 'ko-KR'; u.rate = 1.2; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch {}
-};
-
-// ---------- 실시간 카메라 ----------
-let live = null;
-$('#btnLive').onclick = () => startLive('environment');
-$('#btnFlip').onclick = () => { const f = live?.facing === 'environment' ? 'user' : 'environment'; stopLive(false); startLive(f); };
-$('#btnStop').onclick = () => stopLive(true);
-
-async function startLive(facing) {
-  const cfg = EXERCISES[settings.ex];
-  show('live');
-  $('#lExName').textContent = cfg.name; $('#lSigName').textContent = cfg.signalName;
-  $('#lCount').textContent = '0'; $('#lAng').textContent = '–'; $('#lVel').textContent = '–';
-  const toast = $('#lToast'); toast.classList.remove('hidden'); toast.textContent = '카메라 켜는 중…';
-  const v = $('#lv');
-  let stream;
-  try {
-    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
-  } catch (e) {
-    toast.textContent = '카메라를 켤 수 없어요. 브라우저 카메라 권한을 확인해 주세요.'; return;
-  }
-  v.srcObject = stream; v.style.transform = facing === 'user' ? 'scaleX(-1)' : '';
-  $('#lc').style.transform = v.style.transform;
-  await v.play().catch(() => {});
-  await once(v, 'loadeddata', 1500);
-  toast.textContent = '모델 불러오는 중…';
-  let lmk;
-  try { lmk = await getLandmarker(); } catch (e) { toast.textContent = '모델을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.'; return; }
-  toast.textContent = '몸 전체가 보이게 서 주세요';
-
-  const W = v.videoWidth, H = v.videoHeight;
-  const c = $('#lc'); c.width = W; c.height = H;
-  let recorder = null, chunks = [];
-  try {
-    const mime = ['video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find((m) => window.MediaRecorder && MediaRecorder.isTypeSupported(m));
-    if (mime) { recorder = new MediaRecorder(stream, { mimeType: mime }); recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data); recorder.start(1000); }
-  } catch { recorder = null; }
-
-  live = { facing, stream, cfg, W, H, frames: [], counter: new RepCounter(cfg), t0: performance.now(), recorder, chunks, ema: null, sideScore: 0, running: true, lastVT: -1 };
-  const ctx = c.getContext('2d');
-  const loop = () => {
-    if (!live?.running) return;
-    if (v.currentTime !== live.lastVT) {
-      live.lastVT = v.currentTime;
-      const res = lmk.detectForVideo(v, nextTs());
-      const t = (performance.now() - live.t0) / 1000;
-      const raw = res.landmarks?.[0] ? toPx(res.landmarks[0], W, H) : null;
-      live.frames.push({ t, lm: raw });
-      if (raw) {
-        toast.classList.add('hidden');
-        live.ema = live.ema ? raw.map((p, i) => ({ x: live.ema[i].x * 0.5 + p.x * 0.5, y: live.ema[i].y * 0.5 + p.y * 0.5, v: p.v })) : raw;
-        let l = 0, r = 0; for (const i of [11, 13, 15, 23, 25, 27]) { l += raw[i].v; r += raw[i + 1].v; }
-        live.sideScore = live.sideScore * 0.95 + (l - r) * 0.05;
-        const side = live.sideScore >= 0 ? 'L' : 'R';
-        const f = frameFeatures(live.ema, side, 'side', cfg);
-        const s = f[cfg.signal];
-        $('#lAng').textContent = Number.isFinite(s) ? `${Math.round(s)}°` : '–';
-        const hit = live.counter.push(s, t, f.barY);
-        if (hit) {
-          $('#lCount').textContent = hit.count; speak(hit.count);
-          const pxm = f.segLeg / (0.779 * settings.height / 100);
-          const pxmArm = f.segArm / (0.332 * settings.height / 100);
-          const vel = hit.con > 0.1 ? Math.abs(hit.dy) / (cfg.scaleBy === 'arm' ? pxmArm : pxm) / hit.con : NaN;
-          if (Number.isFinite(vel)) $('#lVel').textContent = `${vel.toFixed(2)} m/s`;
-        }
-        drawPose(ctx, live.ema, { W, H, side, cfg, label: s });
-      } else {
-        ctx.clearRect(0, 0, W, H);
-      }
-    }
-    requestAnimationFrame(loop);
-  };
-  requestAnimationFrame(loop);
-}
-
-async function stopLive(report) {
-  if (!live) { show('home'); return; }
-  const L = live; L.running = false; live = null;
-  let url = null;
-  if (L.recorder && L.recorder.state !== 'inactive') {
-    const stopped = once(L.recorder, 'stop', 2000);
-    L.recorder.stop(); await stopped;
-    if (L.chunks.length) url = URL.createObjectURL(new Blob(L.chunks, { type: L.recorder.mimeType }));
-  }
-  L.stream.getTracks().forEach((t) => t.stop());
-  $('#lv').srcObject = null;
-  if (!report) return;
-  const A = analyze(L.frames, L.W, L.H, settings.ex, settings.height);
-  renderResult(A, url, L.facing === 'user');
-  saveSet(A, 'live');
-}
-
-// ---------- 영상 파일 분석 ----------
-let cancelFlag = false;
-$('#btnCancel').onclick = () => { cancelFlag = true; };
-$('#file').onchange = async (e) => {
-  const file = e.target.files?.[0]; e.target.value = '';
-  if (!file) return;
-  cancelFlag = false;
-  show('busy');
-  const url = URL.createObjectURL(file);
-  const v = $('#av'); v.src = url; v.muted = true;
-  await once(v, 'loadedmetadata', 5000);
-  try { await v.play(); v.pause(); } catch {}
-  const prog = $('#prog'), msg = $('#busyMsg');
-  prog.style.width = '0%'; msg.textContent = '모델 불러오는 중…';
-  let lmk;
-  try { lmk = await getLandmarker(); } catch { msg.textContent = '모델을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.'; return; }
-
-  const W = v.videoWidth, H = v.videoHeight, dur = v.duration;
-  if (!W || !Number.isFinite(dur)) { msg.textContent = '이 영상 형식은 읽을 수 없어요.'; return; }
-  const c = $('#ac'); c.width = W; c.height = H; const ctx = c.getContext('2d');
-  const cfg = EXERCISES[settings.ex];
-  const step = dur > 45 ? 1 / 15 : 1 / 30;
-  const frames = [];
-  for (let t = 0; t <= dur; t += step) {
-    if (cancelFlag) { URL.revokeObjectURL(url); show('home'); return; }
-    v.currentTime = Math.min(t, dur - 0.001);
-    await once(v, 'seeked', 1500);
-    const res = lmk.detectForVideo(v, nextTs(34));
-    const lm = res.landmarks?.[0] ? toPx(res.landmarks[0], W, H) : null;
-    frames.push({ t: v.currentTime, lm });
-    drawPose(ctx, lm, { W, H, cfg });
-    prog.style.width = `${Math.min(100, (t / dur) * 100)}%`;
-    msg.textContent = `${frames.length}프레임 분석 중… (${Math.round((t / dur) * 100)}%)`;
-  }
-  const A = analyze(frames, W, H, settings.ex, settings.height);
-  renderResult(A, url, false);
-  saveSet(A, 'file');
-};
-
-// ---------- 결과 ----------
-let resultUrl = null, replayRaf = 0, lastResult = null;
-$('#btnHome').onclick = () => {
-  cancelAnimationFrame(replayRaf);
-  const v = $('#rv'); v.pause(); v.removeAttribute('src'); v.load();
-  if (resultUrl) URL.revokeObjectURL(resultUrl); resultUrl = null;
-  show('home'); refreshHistCount();
-};
-
-function findFrame(F, t) {
-  let lo = 0, hi = F.length - 1;
-  while (lo < hi) { const m = (lo + hi) >> 1; if (F[m].t < t) lo = m + 1; else hi = m; }
-  return lo;
-}
-
-function renderResult(A, url, mirrored) {
-  show('result');
-  resultUrl = url;
-  lastResult = A.error ? null : A;
-  const err = $('#rError'), body = $('#rBody');
-  if (A.error) { err.textContent = A.error; err.classList.remove('hidden'); body.classList.add('hidden'); return; }
-  err.classList.add('hidden'); body.classList.remove('hidden');
-  const { cfg, summary: S, reps, F } = A;
-  $('#rTitle').textContent = `${cfg.name} 분석 결과`;
-
-  // 리플레이
-  const wrap = $('#replayWrap');
-  if (url) {
-    wrap.classList.remove('hidden');
-    const v = $('#rv'), c = $('#rc');
-    v.src = url; v.currentTime = 0;
-    v.style.transform = c.style.transform = mirrored ? 'scaleX(-1)' : '';
-    c.width = A.W; c.height = A.H;
-    const ctx = c.getContext('2d');
-    const tick = () => {
-      if (current !== 'result') return;
-      const t = v.currentTime;
-      if (F.length && t >= F[0].t - 0.2 && t <= F[F.length - 1].t + 0.2) {
-        const i = findFrame(F, t);
-        const rep = reps.find((r) => i >= r.s && i <= r.e);
-        const from = rep ? rep.s : Math.max(0, i - 45);
-        const trail = F.slice(from, i + 1).map((f) => ({ x: f.barX, y: f.barY }));
-        drawPose(ctx, F[i].lm, { W: A.W, H: A.H, side: A.side, cfg, view: A.view, trail, label: F[i][cfg.signal] });
-        const done = reps.filter((r) => F[r.e].t <= t).length;
-        const u = Math.max(A.W, A.H) / 400;
-        ctx.save();
-        if (mirrored) { ctx.translate(A.W, 0); ctx.scale(-1, 1); }
-        ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(8 * u, 8 * u, 70 * u, 40 * u);
-        ctx.fillStyle = '#c6ff3d'; ctx.font = `800 ${28 * u}px -apple-system, sans-serif`;
-        ctx.fillText(String(done), 16 * u, 38 * u);
-        ctx.fillStyle = '#fff'; ctx.font = `600 ${10 * u}px -apple-system, sans-serif`;
-        ctx.fillText('REPS', 44 * u, 38 * u);
-        ctx.restore();
-      } else ctx.clearRect(0, 0, A.W, A.H);
-      replayRaf = requestAnimationFrame(tick);
-    };
-    cancelAnimationFrame(replayRaf); replayRaf = requestAnimationFrame(tick);
-  } else wrap.classList.add('hidden');
-
-  // KPI
-  $('#kReps').innerHTML = `${S.count}<small>회</small>`;
-  $('#kScore').innerHTML = S.count ? `${Math.round(S.avgScore)}<small>/100</small>` : '–';
-  $('#kVel').innerHTML = Number.isFinite(S.avgMcv) ? `${S.avgMcv.toFixed(2)}<small>m/s</small>` : '–';
-  $('#kLoss').innerHTML = Number.isFinite(S.velLoss) ? `${Math.round(S.velLoss)}<small>%</small>` : '<small>3회 이상 필요</small>';
-
-  const good = $('#good'), fix = $('#fix');
-  good.innerHTML = S.strengths.length ? S.strengths.map((s) => `<li><span class="dot" style="background:var(--good)"></span>${s}</li>`).join('')
-    : '<li class="cue">아직 뚜렷한 강점을 찾지 못했어요.</li>';
-  if (!S.count) fix.innerHTML = `<li><b>반복이 검출되지 않았어요</b><span class="cue">${cfg.name}을(를) 선택했는지, 몸 전체가 보이는지 확인해 주세요.</span></li>`;
-  else fix.innerHTML = S.fixes.length ? S.fixes.map((f) => `<li><b><span class="dot" style="background:var(--warn)"></span>${f.title} · ${f.n}/${S.count}회</b><span class="cue">${f.cue}</span></li>`).join('')
-    : '<li>측정 항목에서 지적할 부분이 없어요. 👍</li>';
-  $('#fatigue').textContent = S.fatigue || '';
-  $('#viewNote').textContent = A.view === 'side'
-    ? '측면 촬영으로 인식했어요.'
-    : '정면 촬영으로 인식했어요. 상체 각도·바 경로는 측면 영상에서만 평가해요.';
-
-  // 표
-  const sigHead = { knee: '무릎', hip: '고관절', elbow: '팔꿈치' }[cfg.signal];
-  $('#repTable').innerHTML = `<tr><th>#</th><th>점수</th><th>속도</th><th>내림/올림</th><th>${sigHead}</th><th>지적</th></tr>` +
-    reps.map((r) => {
-      const col = r.score >= 85 ? 'var(--good)' : r.score >= 70 ? 'var(--warn)' : 'var(--bad)';
-      return `<tr><td>${r.idx}</td><td class="score" style="color:${col}">${r.score}</td><td>${Number.isFinite(r.mcv) ? r.mcv.toFixed(2) : '–'}</td>
-        <td>${r.ecc.toFixed(1)}s / ${r.con.toFixed(1)}s</td><td>${Math.round(r.minAng)}°</td>
-        <td class="flags">${r.flags.map((f) => f.msg).join('<br>') || '<span style="color:var(--good)">—</span>'}</td></tr>`;
-    }).join('');
-
-  $('#sigTitle').textContent = `${cfg.signalName} 변화`;
-  requestAnimationFrame(() => { drawVelChart(A); drawSigChart(A); });
-}
-
-function drawVelChart(A) {
-  const c = $('#velChart'); const { ctx, w, h } = sizeCanvas(c);
-  const reps = A.reps; ctx.clearRect(0, 0, w, h);
-  if (!reps.length) return;
-  const vals = reps.map((r) => (Number.isFinite(r.mcv) ? r.mcv : 0));
-  const maxV = Math.max(...vals) * 1.2 || 1;
-  const pad = { l: 8, r: reps.length >= 3 ? 38 : 8, t: 18, b: 38 };
-  const bw = (w - pad.l - pad.r) / reps.length;
-  const ref = Math.max(...vals.slice(0, 2));
-  vals.forEach((val, i) => {
-    const loss = ref ? (ref - val) / ref : 0;
-    ctx.fillStyle = loss >= 0.3 ? '#f87171' : loss >= 0.2 ? '#fbbf24' : '#c6ff3d';
-    const bh = (val / maxV) * (h - pad.t - pad.b);
-    const x = pad.l + i * bw + bw * 0.18, y = h - pad.b - bh;
-    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, bw * 0.64, bh, 4) : ctx.rect(x, y, bw * 0.64, bh); ctx.fill();
-    ctx.fillStyle = '#e9edf2'; ctx.font = '600 11px -apple-system, sans-serif'; ctx.textAlign = 'center';
-    ctx.fillText(val.toFixed(2), x + bw * 0.32, y - 5);
-    ctx.fillStyle = '#8b95a3'; ctx.fillText(`${i + 1}회`, x + bw * 0.32, h - 22);
-    const sc = reps[i].score;
-    ctx.fillStyle = sc >= 85 ? '#4ade80' : sc >= 70 ? '#fbbf24' : '#f87171';
-    ctx.fillText(reps[i].flags.length ? `${sc}점 ⚠` : `${sc}점`, x + bw * 0.32, h - 6);
-  });
-  if (reps.length >= 3 && ref > 0) {
-    ctx.save(); ctx.setLineDash([6, 4]); ctx.lineWidth = 1.5; ctx.strokeStyle = '#8b95a3';
-    ctx.font = '600 10px -apple-system, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-    [[0.8, '−20%'], [0.7, '−30%']].forEach(([k, name]) => {
-      const y = h - pad.b - ((ref * k) / maxV) * (h - pad.t - pad.b);
-      ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(w - pad.r, y); ctx.stroke();
-      ctx.fillStyle = '#8b95a3'; ctx.fillText(name, w - pad.r + 4, y);
-    });
-    ctx.restore();
-  }
-}
-
-function drawSigChart(A) {
-  const c = $('#sigChart'); const { ctx, w, h } = sizeCanvas(c);
-  const { F, reps, cfg } = A; ctx.clearRect(0, 0, w, h);
-  if (F.length < 2) return;
-  const pad = { l: 34, r: 8, t: 8, b: 20 };
-  const t0 = F[0].t, t1 = F[F.length - 1].t;
-  const X = (t) => pad.l + ((t - t0) / (t1 - t0 || 1)) * (w - pad.l - pad.r);
-  const Y = (a) => pad.t + (1 - (a - 30) / (185 - 30)) * (h - pad.t - pad.b);
-  ctx.fillStyle = 'rgba(198,255,61,.08)';
-  for (const r of reps) ctx.fillRect(X(F[r.s].t), pad.t, X(F[r.e].t) - X(F[r.s].t), h - pad.t - pad.b);
-  ctx.font = '10px -apple-system, sans-serif'; ctx.fillStyle = '#8b95a3'; ctx.textAlign = 'right';
-  for (const a of [60, 90, 120, 150, 180]) {
-    ctx.strokeStyle = '#2a303a'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(pad.l, Y(a)); ctx.lineTo(w - pad.r, Y(a)); ctx.stroke();
-    ctx.fillText(`${a}°`, pad.l - 4, Y(a) + 3);
-  }
-  ctx.strokeStyle = '#c6ff3d'; ctx.lineWidth = 2; ctx.beginPath();
-  F.forEach((f, i) => { const a = Math.max(30, Math.min(185, f[cfg.signal])); i ? ctx.lineTo(X(f.t), Y(a)) : ctx.moveTo(X(f.t), Y(a)); });
-  ctx.stroke();
-  ctx.textAlign = 'center'; ctx.fillStyle = '#8b95a3';
-  ctx.fillText(`${round(t1 - t0, 1)}초`, w - 20, h - 5);
-  reps.forEach((r) => { ctx.fillStyle = '#e9edf2'; ctx.fillText(r.idx, X(F[r.b].t), Y(F[r.b][cfg.signal]) + 14); });
-}
-
-$('#btnClaude').onclick = async () => {
-  if (!lastResult) return;
-  const text = claudePrompt(lastResult);
-  try { await navigator.clipboard.writeText(text); $('#btnClaude').firstChild.textContent = '복사 완료! Claude 앱에 붙여넣으세요'; }
-  catch {
-    const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select();
-    try { document.execCommand('copy'); $('#btnClaude').firstChild.textContent = '복사 완료! Claude 앱에 붙여넣으세요'; } catch {}
-    ta.remove();
-  }
-  setTimeout(() => { $('#btnClaude').firstChild.textContent = 'Claude에게 코칭 받기'; }, 3000);
-};
-
-// ---------- 기록 (IndexedDB, 기기 안에만 저장) ----------
-const db = (() => {
-  let p = null;
-  const open = () => (p ??= new Promise((res, rej) => {
-    const r = indexedDB.open('formcheck', 1);
-    r.onupgradeneeded = () => r.result.createObjectStore('sets', { keyPath: 'id' });
-    r.onsuccess = () => res(r.result);
-    r.onerror = () => { p = null; rej(r.error); };
-  }));
-  const run = async (mode, fn) => {
-    const d = await open();
-    return new Promise((res, rej) => {
-      const t = d.transaction('sets', mode);
-      const req = fn(t.objectStore('sets'));
-      t.oncomplete = () => res(req.result);
-      t.onerror = t.onabort = () => rej(t.error);
-    });
-  };
-  return {
-    put: (rec) => run('readwrite', (s) => s.put(rec)),
-    all: () => run('readonly', (s) => s.getAll()),
-    count: () => run('readonly', (s) => s.count()),
-  };
-})();
-
-const num = (x, d = 3) => (Number.isFinite(x) ? round(x, d) : null);
-
-// 기록 형식 v1 — 나중에 백업·클라우드로 그대로 내보낼 수 있게 순수 JSON만 담는다
-function toRecord(A, source) {
-  const S = A.summary;
-  return {
-    v: 1,
-    id: crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`,
-    createdAt: new Date().toISOString(),
-    ex: A.cfg.key, view: A.view, source, heightCm: A.heightCm, model: settings.model,
-    count: S.count, avgScore: num(S.avgScore, 1), avgMcv: num(S.avgMcv), bestMcv: num(S.bestMcv), velLoss: num(S.velLoss, 1),
-    reps: A.reps.map((r) => ({
-      idx: r.idx, score: r.score, mcv: num(r.mcv), pv: num(r.pv), ecc: num(r.ecc, 2), con: num(r.con, 2),
-      romCm: num(r.romCm, 1), minAng: num(r.minAng, 1), peakAng: num(r.peakAng, 1), maxLean: num(r.maxLean, 1),
-      driftCm: num(r.driftCm, 1), thighMin: num(r.thighMin, 1), valgus: num(r.valgus, 2), hipFirst: num(r.hipFirst, 1),
-      flags: r.flags.map((f) => ({ code: f.code, msg: f.msg })),
-    })),
-  };
-}
-
-async function saveSet(A, source) {
-  const note = $('#savedNote');
-  if (A.error || !A.reps.length) { note.textContent = ''; return; }
-  try { await db.put(toRecord(A, source)); note.textContent = '이 세트를 기록에 저장했어요.'; }
-  catch { note.textContent = '기록을 저장하지 못했어요. 개인정보 보호 모드에서는 저장되지 않을 수 있어요.'; }
-}
-
-async function refreshHistCount() {
-  try {
-    const n = await db.count();
-    $('#histCount').textContent = n ? `이 기기에 저장된 ${n}세트` : '분석한 세트가 자동으로 쌓여요';
-  } catch {}
-}
-refreshHistCount();
-
-const METRICS = {
-  avgMcv: { name: '평균 속도', fmt: (v) => `${v.toFixed(2)} m/s` },
-  avgScore: { name: '자세 점수', fmt: (v) => `${Math.round(v)}점` },
-  velLoss: { name: '속도 손실', fmt: (v) => `${Math.round(v)}%` },
-};
-const scoreHex = (s) => (s >= 85 ? '#4ade80' : s >= 70 ? '#fbbf24' : '#f87171');
-const hist = { ex: settings.ex, m: 'avgMcv', recs: [] };
-
-$('#btnHistory').onclick = async () => {
-  hist.ex = settings.ex; show('history');
-  try { hist.recs = await db.all(); } catch { hist.recs = []; }
-  renderHistory();
-};
-$('#btnHistHome').onclick = () => { show('home'); refreshHistCount(); };
-
-function renderHistory() {
-  document.querySelectorAll('#hExSeg button').forEach((b) => {
-    b.classList.toggle('on', b.dataset.ex === hist.ex);
-    b.onclick = () => { hist.ex = b.dataset.ex; renderHistory(); };
-  });
-  document.querySelectorAll('#hMetric button').forEach((b) => {
-    b.classList.toggle('on', b.dataset.m === hist.m);
-    b.onclick = () => { hist.m = b.dataset.m; renderHistory(); };
-  });
-  const recs = hist.recs.filter((r) => r.ex === hist.ex).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-  requestAnimationFrame(() => drawTrend(recs));
-  const list = $('#histList');
-  if (!recs.length) { list.innerHTML = `<li class="cue">아직 ${EXERCISES[hist.ex].name} 기록이 없어요. 분석이 끝나면 자동으로 저장돼요.</li>`; return; }
-  let day = '';
-  list.innerHTML = recs.slice().reverse().map((r) => {
-    const d = new Date(r.createdAt);
-    const dk = d.toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'short' });
-    const head = dk !== day ? `<li class="day">${dk}</li>` : ''; day = dk;
-    const tm = d.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
-    const sc = r.avgScore != null ? `<span style="color:${scoreHex(r.avgScore)}">${Math.round(r.avgScore)}점</span>` : '–';
-    const vel = r.avgMcv != null ? `${r.avgMcv.toFixed(2)} m/s` : '–';
-    const loss = r.velLoss != null ? `${Math.round(r.velLoss)}%` : '–';
-    return `${head}<li><b>${tm} · ${r.count}회 · ${sc}</b><span class="cue">평균 속도 ${vel} · 속도 손실 ${loss} · ${r.view === 'side' ? '측면' : '정면'}</span></li>`;
-  }).join('');
-}
-
-function drawTrend(recs) {
-  const c = $('#trendChart'); const { ctx, w, h } = sizeCanvas(c); ctx.clearRect(0, 0, w, h);
-  const M = METRICS[hist.m];
-  const pts = recs.filter((r) => r[hist.m] != null).slice(-30);
-  $('#trendNote').textContent = pts.length < 2 ? '2세트 이상 쌓이면 추세가 보여요.' : `최근 ${pts.length}세트의 ${M.name}`;
-  if (pts.length < 2) return;
-  const vals = pts.map((r) => r[hist.m]);
-  let lo = Math.min(...vals), hi = Math.max(...vals);
-  const span = hi - lo || Math.abs(hi) * 0.1 || 1;
-  lo -= span * 0.15; hi += span * 0.15;
-  if (hist.m !== 'avgMcv') lo = Math.max(0, lo);
-  if (hist.m === 'avgScore') hi = Math.min(100, hi);
-  const pad = { l: 52, r: 12, t: 10, b: 22 };
-  const X = (i) => pad.l + (i / (pts.length - 1)) * (w - pad.l - pad.r);
-  const Y = (v) => pad.t + (1 - (v - lo) / (hi - lo)) * (h - pad.t - pad.b);
-  ctx.font = '10px -apple-system, sans-serif'; ctx.textAlign = 'right';
-  for (let k = 0; k <= 2; k++) {
-    const v = lo + ((hi - lo) * k) / 2;
-    ctx.strokeStyle = '#2a303a'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(pad.l, Y(v)); ctx.lineTo(w - pad.r, Y(v)); ctx.stroke();
-    ctx.fillStyle = '#8b95a3'; ctx.fillText(M.fmt(v), pad.l - 4, Y(v) + 3);
-  }
-  ctx.strokeStyle = '#c6ff3d'; ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.beginPath();
-  vals.forEach((v, i) => (i ? ctx.lineTo(X(i), Y(v)) : ctx.moveTo(X(i), Y(v))));
-  ctx.stroke();
-  vals.forEach((v, i) => {
-    ctx.fillStyle = hist.m === 'avgScore' ? scoreHex(v) : '#c6ff3d';
-    ctx.beginPath(); ctx.arc(X(i), Y(v), 3.5, 0, Math.PI * 2); ctx.fill();
-  });
-  const md = (r) => { const d = new Date(r.createdAt); return `${d.getMonth() + 1}/${d.getDate()}`; };
-  ctx.fillStyle = '#8b95a3';
-  ctx.textAlign = 'left'; ctx.fillText(md(pts[0]), pad.l, h - 6);
-  ctx.textAlign = 'right'; ctx.fillText(md(pts[pts.length - 1]), w - pad.r, h - 6);
-}
-
-// ---------- 인터벌 타이머 ----------
-const TIMER_PREP = 5;
-const PH = { prep: '준비', work: '운동', rest: '휴식', done: '완료' };
-const tm = { phases: [], i: 0, endAt: 0, remain: 0, running: false, iv: 0, ac: null, wake: null, lastBeep: -1 };
-const fmtT = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-
-// 타이머 소리 합성 (순수 함수, 샘플 배열을 돌려줌). 운동 = 링 종 2번, 휴식 = 낮은 2음 차임, 카운트 = 우드블록, 완료 = 종 3번
-function synthSound(kind, sr) {
-  let seed = 7;
-  const rnd = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296) * 2 - 1;
-  const len = { tick: 0.12, work: 1.9, rest: 1.6, done: 2.6 }[kind];
-  const out = new Float32Array(Math.ceil(len * sr));
-  const atk = Math.max(1, Math.floor(0.002 * sr));
-  const tone = (t0, f, a, tau, det) => {
-    const s0 = Math.floor(t0 * sr);
-    for (let i = 0; s0 + i < out.length; i++) {
-      const t = i / sr, env = Math.min(1, i / atk) * Math.exp(-t / tau);
-      if (env < 1e-4 && i > atk) break;
-      out[s0 + i] += a * env * 0.5 * (Math.sin(2 * Math.PI * (f - det) * t) + Math.sin(2 * Math.PI * (f + det) * t));
-    }
-  };
-  const click = (t0, a, tau, k) => {
-    const s0 = Math.floor(t0 * sr); let y = 0;
-    for (let i = 0; s0 + i < out.length; i++) {
-      const env = Math.exp(-i / sr / tau); if (env < 1e-4) break;
-      y += k * (rnd() - y); out[s0 + i] += a * env * y;
-    }
-  };
-  const bell = (t0, f0, g) => {
-    for (const [r, a, tau] of [[1, 1, 1.1], [2.76, 0.45, 0.55], [5.4, 0.2, 0.28], [8.93, 0.1, 0.15]]) tone(t0, f0 * r, a * g, tau, 1.2 * r);
-    click(t0, 0.35 * g, 0.004, 0.6);
-  };
-  if (kind === 'tick') { tone(0, 1250, 0.9, 0.03, 0); tone(0, 2900, 0.35, 0.015, 0); click(0, 0.5, 0.006, 0.5); }
-  if (kind === 'work') { bell(0, 880, 1); bell(0.28, 880, 0.9); }
-  if (kind === 'rest') {
-    for (const [r, a, tau] of [[1, 1, 1.0], [2, 0.3, 0.5], [3, 0.12, 0.3]]) tone(0, 587.3 * r, 0.8 * a, tau, 0.8 * r);
-    for (const [r, a, tau] of [[1, 1, 1.0], [2, 0.3, 0.5], [3, 0.12, 0.3]]) tone(0.2, 440 * r, 0.7 * a, tau, 0.6 * r);
-  }
-  if (kind === 'done') { bell(0, 880, 1); bell(0.3, 880, 0.9); bell(0.6, 880, 1); }
-  let peak = 0; for (const v of out) peak = Math.max(peak, Math.abs(v));
-  if (peak > 0) for (let i = 0; i < out.length; i++) out[i] *= 0.85 / peak;
-  return out;
-}
-
-function soundBuf(kind) {
-  const ac = tm.ac; tm.buf ??= {};
-  if (!tm.buf[kind]) {
-    const d = synthSound(kind, ac.sampleRate), b = ac.createBuffer(1, d.length, ac.sampleRate);
-    b.getChannelData(0).set(d); tm.buf[kind] = b;
-  }
-  return tm.buf[kind];
-}
-function playSound(kind) {
-  const ac = tm.ac; if (!ac) return;
-  const s = ac.createBufferSource(); s.buffer = soundBuf(kind); s.connect(ac.destination); s.start();
-}
-async function requestWake() { try { tm.wake = await navigator.wakeLock?.request('screen'); } catch { tm.wake = null; } }
-function releaseWake() { try { tm.wake?.release(); } catch {} tm.wake = null; }
-
-function tPlan() {
-  const P = [{ k: 'prep', d: TIMER_PREP, r: 1 }];
-  for (let r = 1; r <= settings.tRounds; r++) {
-    P.push({ k: 'work', d: settings.tWork, r });
-    if (r < settings.tRounds && settings.tRest > 0) P.push({ k: 'rest', d: settings.tRest, r });
-  }
-  return P;
-}
-
-function tRender(left) {
-  const p = tm.phases[tm.i];
-  $('#tClock').className = `tclock ${p ? p.k : ''}`;
-  $('#tPhase').textContent = p ? PH[p.k] : PH.done;
-  $('#tTime').textContent = fmtT(p ? Math.ceil(left / 1000) : 0);
-  $('#tRound').textContent = !p ? `${settings.tRounds}라운드 완료` : p.k === 'prep' ? `총 ${settings.tRounds}라운드` : `라운드 ${p.r} / ${settings.tRounds}`;
-  $('#tProg').style.width = p ? `${Math.max(0, Math.min(100, (1 - left / (p.d * 1000)) * 100))}%` : '100%';
-}
-
-function tReset() {
-  clearInterval(tm.iv); tm.running = false;
-  tm.phases = tPlan(); tm.i = 0; tm.remain = tm.phases[0].d * 1000; tm.lastBeep = -1;
-  $('#btnTStart').textContent = '시작';
-  $('#btnTReset').classList.add('hidden'); $('#tSetup').classList.remove('hidden');
-  const total = settings.tWork * settings.tRounds + settings.tRest * (settings.tRounds - 1);
-  $('#tTotal').textContent = `총 ${fmtT(total)} (준비 ${TIMER_PREP}초 제외)`;
-  tRender(tm.remain); releaseWake();
-}
-
-function tFinish() {
-  clearInterval(tm.iv); tm.running = false; tm.i = tm.phases.length;
-  playSound('done'); tRender(0);
-  $('#btnTStart').textContent = '다시 시작';
-  $('#btnTReset').classList.add('hidden'); $('#tSetup').classList.remove('hidden');
-  releaseWake();
-}
-
-function tTick() {
-  const now = Date.now();
-  let left = tm.endAt - now;
-  while (left <= 0) {
-    tm.i++;
-    const p = tm.phases[tm.i];
-    if (!p) { tFinish(); return; }
-    tm.endAt += p.d * 1000; left = tm.endAt - now; tm.lastBeep = -1;
-    playSound(p.k === 'work' ? 'work' : 'rest');
-  }
-  const s = Math.ceil(left / 1000);
-  if (s >= 1 && s <= 3 && s !== tm.lastBeep) { tm.lastBeep = s; playSound('tick'); }
-  tRender(left);
-}
-
-function bindTimer() {
-  for (const [id, k, lo, hi] of [['#tWork', 'tWork', 5, 3600], ['#tRest', 'tRest', 0, 3600], ['#tRounds', 'tRounds', 1, 99]]) {
-    $(id).value = settings[k];
-    $(id).onchange = (e) => {
-      const v = Math.round(+e.target.value);
-      if (v >= lo && v <= hi) { settings[k] = v; save(); } else e.target.value = settings[k];
-      tReset();
-    };
-  }
-}
-
-$('#btnTimer').onclick = () => { bindTimer(); tReset(); show('timer'); };
-$('#btnTimerHome').onclick = () => { tReset(); show('home'); };
-$('#btnTReset').onclick = () => tReset();
-$('#btnTStart').onclick = () => {
-  if (!tm.ac) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) tm.ac = new AC(); }
-  tm.ac?.resume?.();
-  if (tm.ac) ['tick', 'work', 'rest', 'done'].forEach(soundBuf);
-  if (tm.running) {
-    tm.remain = tm.endAt - Date.now(); tm.running = false; clearInterval(tm.iv);
-    $('#btnTStart').textContent = '계속'; releaseWake(); return;
-  }
-  if (tm.i >= tm.phases.length) tReset();
-  tm.endAt = Date.now() + tm.remain; tm.running = true;
-  $('#btnTStart').textContent = '일시정지';
-  $('#btnTReset').classList.remove('hidden'); $('#tSetup').classList.add('hidden');
-  tm.iv = setInterval(tTick, 200); tTick(); requestWake();
-};
-document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && tm.running) { requestWake(); tTick(); }
-});
-
-if (location.search.includes('debug')) window.__fc = { renderResult, analyze, saveSet, db };
-
-// ---------- 설치 ----------
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
-const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-if (!standalone) {
-  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
-  $('#installHint').textContent = ios
-    ? '설치: Safari 공유 버튼 → "홈 화면에 추가"'
-    : '설치: 브라우저 메뉴 → "홈 화면에 추가" 또는 "앱 설치"';
-}
-</script>
+<script type="module" src="./app.js"></script>
 </body>
 </html>
