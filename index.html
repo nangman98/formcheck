@@ -81,6 +81,8 @@
   .list li:first-child { border-top: 0; padding-top: 0; }
   .list li b { display: block; font-size: 15px; }
   .list li .cue { color: var(--muted); }
+  .list li.day { border-top: 0; padding: 14px 0 2px; font-size: 12px; color: var(--muted); }
+  .list li.day:first-child { padding-top: 0; }
   .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
   .reps { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
   .reps th { text-align: left; color: var(--muted); font-weight: 500; padding: 6px 4px; border-bottom: 1px solid var(--line); }
@@ -91,6 +93,13 @@
   .note { font-size: 12px; color: var(--muted); line-height: 1.6; margin-top: 8px; }
   .err { color: var(--bad); }
   .hidden { display: none !important; }
+  .tclock { text-align: center; padding: 26px 14px; border-radius: 16px; background: var(--panel); border: 1px solid var(--line); }
+  .tclock .ph { font-size: 22px; font-weight: 800; }
+  .tclock .tm { font-size: 88px; font-weight: 800; line-height: 1.05; font-variant-numeric: tabular-nums; margin: 6px 0; }
+  .tclock .rd { font-size: 15px; color: var(--muted); }
+  .tclock.work { border-color: var(--accent); } .tclock.work .ph, .tclock.work .tm { color: var(--accent); }
+  .tclock.rest { border-color: #60a5fa; } .tclock.rest .ph, .tclock.rest .tm { color: #60a5fa; }
+  .tclock.prep .ph, .tclock.prep .tm { color: var(--warn); }
 </style>
 </head>
 <body>
@@ -121,6 +130,8 @@
   <label class="btn ghost" style="text-align:center">영상 불러와서 분석<small>찍어둔 세트 영상 분석</small>
     <input id="file" type="file" accept="video/*" class="hidden">
   </label>
+  <button class="btn ghost" id="btnHistory">기록 보기<small id="histCount">분석한 세트가 자동으로 쌓여요</small></button>
+  <button class="btn ghost" id="btnTimer">인터벌 타이머<small>버피·서킷처럼 운동과 휴식을 번갈아</small></button>
 
   <h2>촬영 팁</h2>
   <ul class="tips">
@@ -173,6 +184,7 @@
       <div class="kpi"><div class="k">평균 속도</div><div class="v" id="kVel">–</div></div>
       <div class="kpi"><div class="k">속도 손실</div><div class="v" id="kLoss">–</div></div>
     </div>
+    <p class="note" id="savedNote"></p>
 
     <h2>잘한 점</h2>
     <div class="card"><ul class="list" id="good"></ul></div>
@@ -194,6 +206,49 @@
   </div>
 </section>
 
+<!-- 기록 -->
+<section id="history" class="screen">
+  <div class="row"><h2 style="margin:4px 0">기록</h2><button class="btn ghost" id="btnHistHome" style="width:auto;margin:0;padding:8px 14px;font-size:14px">처음으로</button></div>
+  <p class="sub" style="margin:6px 0 14px">분석이 끝난 세트는 이 기기에 자동으로 저장돼요.</p>
+  <div class="card">
+    <div class="seg" id="hExSeg">
+      <button data-ex="squat">스쿼트</button>
+      <button data-ex="deadlift">데드리프트</button>
+      <button data-ex="bench">벤치프레스</button>
+    </div>
+  </div>
+  <div class="card">
+    <div class="seg" id="hMetric">
+      <button data-m="avgMcv">평균 속도</button>
+      <button data-m="avgScore">자세 점수</button>
+      <button data-m="velLoss">속도 손실</button>
+    </div>
+    <canvas class="chart" id="trendChart" style="margin-top:12px"></canvas>
+    <p class="note" id="trendNote"></p>
+  </div>
+  <div class="card"><ul class="list" id="histList"></ul></div>
+</section>
+
+<!-- 인터벌 타이머 -->
+<section id="timer" class="screen">
+  <div class="row"><h2 style="margin:4px 0">인터벌 타이머</h2><button class="btn ghost" id="btnTimerHome" style="width:auto;margin:0;padding:8px 14px;font-size:14px">처음으로</button></div>
+  <div class="card" id="tSetup" style="margin-top:12px">
+    <div class="row"><span>운동</span><span><input id="tWork" type="number" inputmode="numeric" min="5" max="3600"> 초</span></div>
+    <div class="row"><span>휴식</span><span><input id="tRest" type="number" inputmode="numeric" min="0" max="3600"> 초</span></div>
+    <div class="row"><span>라운드</span><span><input id="tRounds" type="number" inputmode="numeric" min="1" max="99"> 회</span></div>
+    <p class="note" id="tTotal"></p>
+  </div>
+  <div class="tclock" id="tClock">
+    <div class="ph" id="tPhase">준비</div>
+    <div class="tm" id="tTime">0:00</div>
+    <div class="rd" id="tRound"></div>
+    <div class="progress"><div id="tProg"></div></div>
+  </div>
+  <button class="btn primary" id="btnTStart">시작</button>
+  <button class="btn ghost hidden" id="btnTReset">처음부터</button>
+  <p class="note">시작하면 5초 준비 후 운동이 시작돼요. 구간이 바뀔 때 소리로 알려 주고, 처음 화면의 "음성으로 횟수 세기"가 켜져 있으면 음성으로도 알려 줘요.</p>
+</section>
+
 <script type="module">
 import { PoseLandmarker, FilesetResolver } from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs';
 import { EXERCISES, SKELETON, analyze, RepCounter, frameFeatures, toPx, round, claudePrompt } from './analysis.js';
@@ -208,7 +263,7 @@ const $ = (s) => document.querySelector(s);
 
 // ---------- 설정 ----------
 const settings = (() => {
-  const d = { ex: 'squat', height: 175, model: 'full', voice: true };
+  const d = { ex: 'squat', height: 175, model: 'full', voice: true, tWork: 60, tRest: 20, tRounds: 8 };
   try { return { ...d, ...JSON.parse(localStorage.getItem('formcheck') || '{}') }; } catch { return d; }
 })();
 const save = () => { try { localStorage.setItem('formcheck', JSON.stringify(settings)); } catch {} };
@@ -397,6 +452,7 @@ async function stopLive(report) {
   if (!report) return;
   const A = analyze(L.frames, L.W, L.H, settings.ex, settings.height);
   renderResult(A, url, L.facing === 'user');
+  saveSet(A, 'live');
 }
 
 // ---------- 영상 파일 분석 ----------
@@ -435,6 +491,7 @@ $('#file').onchange = async (e) => {
   }
   const A = analyze(frames, W, H, settings.ex, settings.height);
   renderResult(A, url, false);
+  saveSet(A, 'file');
 };
 
 // ---------- 결과 ----------
@@ -443,7 +500,7 @@ $('#btnHome').onclick = () => {
   cancelAnimationFrame(replayRaf);
   const v = $('#rv'); v.pause(); v.removeAttribute('src'); v.load();
   if (resultUrl) URL.revokeObjectURL(resultUrl); resultUrl = null;
-  show('home');
+  show('home'); refreshHistCount();
 };
 
 function findFrame(F, t) {
@@ -596,7 +653,241 @@ $('#btnClaude').onclick = async () => {
   setTimeout(() => { $('#btnClaude').firstChild.textContent = 'Claude에게 코칭 받기'; }, 3000);
 };
 
-if (location.search.includes('debug')) window.__fc = { renderResult, analyze };
+// ---------- 기록 (IndexedDB, 기기 안에만 저장) ----------
+const db = (() => {
+  let p = null;
+  const open = () => (p ??= new Promise((res, rej) => {
+    const r = indexedDB.open('formcheck', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('sets', { keyPath: 'id' });
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => { p = null; rej(r.error); };
+  }));
+  const run = async (mode, fn) => {
+    const d = await open();
+    return new Promise((res, rej) => {
+      const t = d.transaction('sets', mode);
+      const req = fn(t.objectStore('sets'));
+      t.oncomplete = () => res(req.result);
+      t.onerror = t.onabort = () => rej(t.error);
+    });
+  };
+  return {
+    put: (rec) => run('readwrite', (s) => s.put(rec)),
+    all: () => run('readonly', (s) => s.getAll()),
+    count: () => run('readonly', (s) => s.count()),
+  };
+})();
+
+const num = (x, d = 3) => (Number.isFinite(x) ? round(x, d) : null);
+
+// 기록 형식 v1 — 나중에 백업·클라우드로 그대로 내보낼 수 있게 순수 JSON만 담는다
+function toRecord(A, source) {
+  const S = A.summary;
+  return {
+    v: 1,
+    id: crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+    createdAt: new Date().toISOString(),
+    ex: A.cfg.key, view: A.view, source, heightCm: A.heightCm, model: settings.model,
+    count: S.count, avgScore: num(S.avgScore, 1), avgMcv: num(S.avgMcv), bestMcv: num(S.bestMcv), velLoss: num(S.velLoss, 1),
+    reps: A.reps.map((r) => ({
+      idx: r.idx, score: r.score, mcv: num(r.mcv), pv: num(r.pv), ecc: num(r.ecc, 2), con: num(r.con, 2),
+      romCm: num(r.romCm, 1), minAng: num(r.minAng, 1), peakAng: num(r.peakAng, 1), maxLean: num(r.maxLean, 1),
+      driftCm: num(r.driftCm, 1), thighMin: num(r.thighMin, 1), valgus: num(r.valgus, 2), hipFirst: num(r.hipFirst, 1),
+      flags: r.flags.map((f) => ({ code: f.code, msg: f.msg })),
+    })),
+  };
+}
+
+async function saveSet(A, source) {
+  const note = $('#savedNote');
+  if (A.error || !A.reps.length) { note.textContent = ''; return; }
+  try { await db.put(toRecord(A, source)); note.textContent = '이 세트를 기록에 저장했어요.'; }
+  catch { note.textContent = '기록을 저장하지 못했어요. 개인정보 보호 모드에서는 저장되지 않을 수 있어요.'; }
+}
+
+async function refreshHistCount() {
+  try {
+    const n = await db.count();
+    $('#histCount').textContent = n ? `이 기기에 저장된 ${n}세트` : '분석한 세트가 자동으로 쌓여요';
+  } catch {}
+}
+refreshHistCount();
+
+const METRICS = {
+  avgMcv: { name: '평균 속도', fmt: (v) => `${v.toFixed(2)} m/s` },
+  avgScore: { name: '자세 점수', fmt: (v) => `${Math.round(v)}점` },
+  velLoss: { name: '속도 손실', fmt: (v) => `${Math.round(v)}%` },
+};
+const scoreHex = (s) => (s >= 85 ? '#4ade80' : s >= 70 ? '#fbbf24' : '#f87171');
+const hist = { ex: settings.ex, m: 'avgMcv', recs: [] };
+
+$('#btnHistory').onclick = async () => {
+  hist.ex = settings.ex; show('history');
+  try { hist.recs = await db.all(); } catch { hist.recs = []; }
+  renderHistory();
+};
+$('#btnHistHome').onclick = () => { show('home'); refreshHistCount(); };
+
+function renderHistory() {
+  document.querySelectorAll('#hExSeg button').forEach((b) => {
+    b.classList.toggle('on', b.dataset.ex === hist.ex);
+    b.onclick = () => { hist.ex = b.dataset.ex; renderHistory(); };
+  });
+  document.querySelectorAll('#hMetric button').forEach((b) => {
+    b.classList.toggle('on', b.dataset.m === hist.m);
+    b.onclick = () => { hist.m = b.dataset.m; renderHistory(); };
+  });
+  const recs = hist.recs.filter((r) => r.ex === hist.ex).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  requestAnimationFrame(() => drawTrend(recs));
+  const list = $('#histList');
+  if (!recs.length) { list.innerHTML = `<li class="cue">아직 ${EXERCISES[hist.ex].name} 기록이 없어요. 분석이 끝나면 자동으로 저장돼요.</li>`; return; }
+  let day = '';
+  list.innerHTML = recs.slice().reverse().map((r) => {
+    const d = new Date(r.createdAt);
+    const dk = d.toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'short' });
+    const head = dk !== day ? `<li class="day">${dk}</li>` : ''; day = dk;
+    const tm = d.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
+    const sc = r.avgScore != null ? `<span style="color:${scoreHex(r.avgScore)}">${Math.round(r.avgScore)}점</span>` : '–';
+    const vel = r.avgMcv != null ? `${r.avgMcv.toFixed(2)} m/s` : '–';
+    const loss = r.velLoss != null ? `${Math.round(r.velLoss)}%` : '–';
+    return `${head}<li><b>${tm} · ${r.count}회 · ${sc}</b><span class="cue">평균 속도 ${vel} · 속도 손실 ${loss} · ${r.view === 'side' ? '측면' : '정면'}</span></li>`;
+  }).join('');
+}
+
+function drawTrend(recs) {
+  const c = $('#trendChart'); const { ctx, w, h } = sizeCanvas(c); ctx.clearRect(0, 0, w, h);
+  const M = METRICS[hist.m];
+  const pts = recs.filter((r) => r[hist.m] != null).slice(-30);
+  $('#trendNote').textContent = pts.length < 2 ? '2세트 이상 쌓이면 추세가 보여요.' : `최근 ${pts.length}세트의 ${M.name}`;
+  if (pts.length < 2) return;
+  const vals = pts.map((r) => r[hist.m]);
+  let lo = Math.min(...vals), hi = Math.max(...vals);
+  const span = hi - lo || Math.abs(hi) * 0.1 || 1;
+  lo -= span * 0.15; hi += span * 0.15;
+  if (hist.m !== 'avgMcv') lo = Math.max(0, lo);
+  if (hist.m === 'avgScore') hi = Math.min(100, hi);
+  const pad = { l: 52, r: 12, t: 10, b: 22 };
+  const X = (i) => pad.l + (i / (pts.length - 1)) * (w - pad.l - pad.r);
+  const Y = (v) => pad.t + (1 - (v - lo) / (hi - lo)) * (h - pad.t - pad.b);
+  ctx.font = '10px -apple-system, sans-serif'; ctx.textAlign = 'right';
+  for (let k = 0; k <= 2; k++) {
+    const v = lo + ((hi - lo) * k) / 2;
+    ctx.strokeStyle = '#2a303a'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(pad.l, Y(v)); ctx.lineTo(w - pad.r, Y(v)); ctx.stroke();
+    ctx.fillStyle = '#8b95a3'; ctx.fillText(M.fmt(v), pad.l - 4, Y(v) + 3);
+  }
+  ctx.strokeStyle = '#c6ff3d'; ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.beginPath();
+  vals.forEach((v, i) => (i ? ctx.lineTo(X(i), Y(v)) : ctx.moveTo(X(i), Y(v))));
+  ctx.stroke();
+  vals.forEach((v, i) => {
+    ctx.fillStyle = hist.m === 'avgScore' ? scoreHex(v) : '#c6ff3d';
+    ctx.beginPath(); ctx.arc(X(i), Y(v), 3.5, 0, Math.PI * 2); ctx.fill();
+  });
+  const md = (r) => { const d = new Date(r.createdAt); return `${d.getMonth() + 1}/${d.getDate()}`; };
+  ctx.fillStyle = '#8b95a3';
+  ctx.textAlign = 'left'; ctx.fillText(md(pts[0]), pad.l, h - 6);
+  ctx.textAlign = 'right'; ctx.fillText(md(pts[pts.length - 1]), w - pad.r, h - 6);
+}
+
+// ---------- 인터벌 타이머 ----------
+const TIMER_PREP = 5;
+const PH = { prep: '준비', work: '운동', rest: '휴식', done: '완료' };
+const tm = { phases: [], i: 0, endAt: 0, remain: 0, running: false, iv: 0, ac: null, wake: null, lastBeep: -1 };
+const fmtT = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+
+function beep(freq, dur) {
+  const ac = tm.ac; if (!ac) return;
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.frequency.value = freq; o.connect(g); g.connect(ac.destination);
+  const t = ac.currentTime;
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.4, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.start(t); o.stop(t + dur + 0.02);
+}
+async function requestWake() { try { tm.wake = await navigator.wakeLock?.request('screen'); } catch { tm.wake = null; } }
+function releaseWake() { try { tm.wake?.release(); } catch {} tm.wake = null; }
+
+function tPlan() {
+  const P = [{ k: 'prep', d: TIMER_PREP, r: 1 }];
+  for (let r = 1; r <= settings.tRounds; r++) {
+    P.push({ k: 'work', d: settings.tWork, r });
+    if (r < settings.tRounds && settings.tRest > 0) P.push({ k: 'rest', d: settings.tRest, r });
+  }
+  return P;
+}
+
+function tRender(left) {
+  const p = tm.phases[tm.i];
+  $('#tClock').className = `tclock ${p ? p.k : ''}`;
+  $('#tPhase').textContent = p ? PH[p.k] : PH.done;
+  $('#tTime').textContent = fmtT(p ? Math.ceil(left / 1000) : 0);
+  $('#tRound').textContent = !p ? `${settings.tRounds}라운드 완료` : p.k === 'prep' ? `총 ${settings.tRounds}라운드` : `라운드 ${p.r} / ${settings.tRounds}`;
+  $('#tProg').style.width = p ? `${Math.max(0, Math.min(100, (1 - left / (p.d * 1000)) * 100))}%` : '100%';
+}
+
+function tReset() {
+  clearInterval(tm.iv); tm.running = false;
+  tm.phases = tPlan(); tm.i = 0; tm.remain = tm.phases[0].d * 1000; tm.lastBeep = -1;
+  $('#btnTStart').textContent = '시작';
+  $('#btnTReset').classList.add('hidden'); $('#tSetup').classList.remove('hidden');
+  const total = settings.tWork * settings.tRounds + settings.tRest * (settings.tRounds - 1);
+  $('#tTotal').textContent = `총 ${fmtT(total)} (준비 ${TIMER_PREP}초 제외)`;
+  tRender(tm.remain); releaseWake();
+}
+
+function tFinish() {
+  clearInterval(tm.iv); tm.running = false; tm.i = tm.phases.length;
+  beep(1320, 0.6); speak(PH.done); tRender(0);
+  $('#btnTStart').textContent = '다시 시작';
+  $('#btnTReset').classList.add('hidden'); $('#tSetup').classList.remove('hidden');
+  releaseWake();
+}
+
+function tTick() {
+  const now = Date.now();
+  let left = tm.endAt - now;
+  while (left <= 0) {
+    tm.i++;
+    const p = tm.phases[tm.i];
+    if (!p) { tFinish(); return; }
+    tm.endAt += p.d * 1000; left = tm.endAt - now; tm.lastBeep = -1;
+    beep(p.k === 'work' ? 1320 : 660, 0.35); speak(PH[p.k]);
+  }
+  const s = Math.ceil(left / 1000);
+  if (s >= 1 && s <= 3 && s !== tm.lastBeep) { tm.lastBeep = s; beep(880, 0.12); }
+  tRender(left);
+}
+
+function bindTimer() {
+  for (const [id, k, lo, hi] of [['#tWork', 'tWork', 5, 3600], ['#tRest', 'tRest', 0, 3600], ['#tRounds', 'tRounds', 1, 99]]) {
+    $(id).value = settings[k];
+    $(id).onchange = (e) => {
+      const v = Math.round(+e.target.value);
+      if (v >= lo && v <= hi) { settings[k] = v; save(); } else e.target.value = settings[k];
+      tReset();
+    };
+  }
+}
+
+$('#btnTimer').onclick = () => { bindTimer(); tReset(); show('timer'); };
+$('#btnTimerHome').onclick = () => { tReset(); show('home'); };
+$('#btnTReset').onclick = () => tReset();
+$('#btnTStart').onclick = () => {
+  if (!tm.ac) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) tm.ac = new AC(); }
+  tm.ac?.resume?.();
+  if (tm.running) {
+    tm.remain = tm.endAt - Date.now(); tm.running = false; clearInterval(tm.iv);
+    $('#btnTStart').textContent = '계속'; releaseWake(); return;
+  }
+  if (tm.i >= tm.phases.length) tReset();
+  tm.endAt = Date.now() + tm.remain; tm.running = true;
+  $('#btnTStart').textContent = '일시정지';
+  $('#btnTReset').classList.remove('hidden'); $('#tSetup').classList.add('hidden');
+  tm.iv = setInterval(tTick, 200); tTick(); requestWake();
+};
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && tm.running) { requestWake(); tTick(); }
+});
+
+if (location.search.includes('debug')) window.__fc = { renderResult, analyze, saveSet, db };
 
 // ---------- 설치 ----------
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
